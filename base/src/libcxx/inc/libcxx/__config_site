@@ -25,7 +25,7 @@
 #  define _LIBCPP_NO_VCRUNTIME // UEFI: MSVC ABI, but no Microsoft runtime
 #  define _LIBCPP_NO_AUTO_LINK // and no c++.lib to link
 // libc++ is not a DLL here: what it would import (the extern std::__sort instantiations) is
-// linked statically from xos-base.
+// linked statically from nos-base.
 #  define _LIBCPP_DISABLE_VISIBILITY_ANNOTATIONS
 #endif
 /* #undef _LIBCPP_TYPEINFO_COMPARISON_IMPLEMENTATION */
