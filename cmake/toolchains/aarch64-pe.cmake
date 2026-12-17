@@ -1,0 +1,38 @@
+set(CMAKE_SYSTEM_NAME Generic)
+set(CMAKE_SYSTEM_PROCESSOR aarch64)
+
+include(${CMAKE_CURRENT_LIST_DIR}/llvm.cmake)
+
+set(NOBLE_WINDOWS_TRIPLE aarch64-unknown-windows)
+set(CMAKE_C_COMPILER_TARGET   ${NOBLE_WINDOWS_TRIPLE})
+set(CMAKE_CXX_COMPILER_TARGET ${NOBLE_WINDOWS_TRIPLE})
+
+set(CMAKE_C_COMPILE_OPTIONS_TARGET   "--target=")
+set(CMAKE_CXX_COMPILE_OPTIONS_TARGET "--target=")
+foreach(lang C CXX)
+  set(CMAKE_${lang}_LINKER_WRAPPER_FLAG "-Wl,")
+  set(CMAKE_${lang}_LINKER_WRAPPER_FLAG_SEP ",")
+endforeach()
+foreach(lang C CXX)
+  set(CMAKE_${lang}_FLAGS_DEBUG_INIT          "-O0")
+  set(CMAKE_${lang}_FLAGS_RELEASE_INIT        "-O2 -DNDEBUG")
+  set(CMAKE_${lang}_FLAGS_RELWITHDEBINFO_INIT "-O2 -DNDEBUG")
+  set(CMAKE_${lang}_FLAGS_MINSIZEREL_INIT     "-Os -DNDEBUG")
+endforeach()
+
+cmake_path(GET NOBLE_CLANGXX PARENT_PATH _noble_llvm_bin)
+set(NOBLE_C_INCLUDES
+  "-nostdlibinc -isystem ${CMAKE_CURRENT_LIST_DIR}/../../base/src/libcxx/inc/libcxx/c")
+set(NOBLE_FREESTANDING_INCLUDES
+  "-nostdinc++ -isystem ${CMAKE_CURRENT_LIST_DIR}/../../base/src/libcxx/inc/libcxx -isystem ${_noble_llvm_bin}/../include/c++/v1 ${NOBLE_C_INCLUDES}")
+
+set(NOBLE_SEH_FLAGS "-fasync-exceptions")
+set(NOBLE_ABI_FLAGS "-ffreestanding -fshort-wchar -mno-stack-arg-probe -fno-stack-protector -funwind-tables -fms-extensions -gdwarf")
+set(CMAKE_C_FLAGS_INIT   "${NOBLE_ABI_FLAGS} ${NOBLE_C_INCLUDES}")
+set(CMAKE_CXX_FLAGS_INIT "${NOBLE_ABI_FLAGS} ${NOBLE_FREESTANDING_INCLUDES} -fno-exceptions -fno-rtti")
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+set(CMAKE_EXE_LINKER_FLAGS_INIT "-fuse-ld=lld-link -nostdlib")
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
