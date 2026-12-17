@@ -2,6 +2,15 @@ cmake_minimum_required(VERSION 3.28)
 
 project(nos_loader VERSION 0.0.1 LANGUAGES C CXX)
 
+if(NOT CMAKE_C_COMPILER_ID MATCHES "Clang" OR NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  message(FATAL_ERROR "NobleOS only support compilation with clang.")
+endif()
+
+set(CMAKE_C_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 find_package(nos-base REQUIRED)
 
 add_subdirectory(src/)
