@@ -85,6 +85,8 @@ class Config:
             self.excluded_label = data.get("excluded_label", "third-party code")
             self.not_code = Globs(data.get("not_code", []))
             self.areas = [(a["name"], Globs(a["paths"])) for a in data.get("area", [])]
+            # false leaves out Key stats, for repositories whose areas carry the meaning (trust levels, say).
+            self.key_stats = data.get("key_stats", True)
             # Optional, for forks: lines from before fork_point (or from the upstream commits) belong to
             # upstream_name.
             self.fork_point = data.get("fork_point")
@@ -96,6 +98,8 @@ class Config:
             self.recorded = {r["commit"]: (r["author"], r["reason"]) for r in data.get("recorded", [])}
         except (KeyError, TypeError) as e:
             sys.exit(f"{CONFIG}: missing or malformed setting {e}")
+        if not isinstance(self.key_stats, bool):
+            sys.exit(f"{CONFIG}: key_stats must be true or false")
         if self.fork_point is None and (self.upstream or self.upstream_trailer):
             sys.exit(f"{CONFIG}: upstream and upstream_trailer need fork_point")
         for author, _ in self.recorded.values():
@@ -387,15 +391,17 @@ def render(data, config):
     whole = sum(areas.values(), collections.Counter())
     lines = sum(whole.values())
     head = " | ".join(authors)
-    out = ["## Key stats", "", f"| | Lines | {head} |", "| --- | --- |" + " --- |" * len(authors)]
-    out.append(f"| Whole repository | {lines:,} | "
-               + " | ".join(f"**{percent(whole[a], lines)}**" for a in authors) + " |")
-    out.append("| Commits | | " + " | ".join("" if a == config.upstream_name else f"{data['commits'].get(a, 0):,}"
-                                              for a in authors) + " |")
+    stats = []
+    if config.key_stats:
+        stats = ["## Key stats", "", f"| | Lines | {head} |", "| --- | --- |" + " --- |" * len(authors)]
+        stats.append(f"| Whole repository | {lines:,} | "
+                     + " | ".join(f"**{percent(whole[a], lines)}**" for a in authors) + " |")
+        stats.append("| Commits | | " + " | ".join("" if a == config.upstream_name
+                                                   else f"{data['commits'].get(a, 0):,}" for a in authors) + " |")
     assisted = data.get("assisted", {})
     if assisted:
         summary = ", ".join(f"{m} {n:,}" for m, n in sorted(assisted.items(), key=lambda kv: (-kv[1], kv[0])))
-        out += ["", f"Commits assisted by other models: {summary}"]
+        stats += ["", f"Commits assisted by other models: {summary}"]
     notes = ["Measured at the code in `HEAD`"
              + (f", from the fork point `{data['fork_point'][:11]}`." if data["fork_point"] else ".")]
     if data["excluded_lines"]:
@@ -405,8 +411,8 @@ def render(data, config):
         notes.append(f"{data['mechanical_lines']:,} lines added only by mechanical commits, such as licence headers, "
                      "aren't credited to anyone.")
     notes.append("Percentages are rounded.")
-    out += ["", " ".join(notes), ""]
-    out += ["## Map", "", f"| Area | Lines | {head} | Mostly |", "| --- | --- |" + " --- |" * len(authors) + " --- |"]
+    stats += ["", " ".join(notes), ""]
+    out = ["## Map", "", f"| Area | Lines | {head} | Mostly |", "| --- | --- |" + " --- |" * len(authors) + " --- |"]
     for name in [name for name, _ in config.areas] + ["Other"]:
         c = areas.get(name)
         if not c:
@@ -415,7 +421,10 @@ def render(data, config):
         out.append(f"| {name} | {n:,} | " + " | ".join(percent(c[a], n) for a in authors)
                    + f" | {mostly(c, authors)} |")
     out.append("")
-    return "\n".join(out)
+    if config.key_stats:
+        return "\n".join(stats + out)
+    # Without Key stats, the assisted models and the notes follow the map instead.
+    return "\n".join(out + stats[1:])
 
 
 STALE_LIMIT_HOURS = 24  # how long --allow-stale lets the map lag behind the latest commit

@@ -2,23 +2,37 @@
 engineers = ["*@iasoft.dev"]
 excluded = []
 not_code = ["**/*.md", "docs/**", "LICENSE", ".gitignore", ".gitmodules"]
+key_stats = false
 
+# Areas are the top-level trees from AI-and-Trust-Levels.md, with their trust levels.
 [[area]]
-name = "Build and tools"
-paths = ["**/CMakeLists.txt", "cmake/**", "tools/**", ".github/**", ".clang-format", ".clang-tidy"]
-
-[[area]]
-name = "Base"
+name = "base (T0)"
 paths = ["base/**"]
 
 [[area]]
-name = "Loader"
+name = "loader (T0)"
 paths = ["loader/**"]
 
 [[area]]
-name = "Kernel"
+name = "kernel (T0)"
 paths = ["kernel/**"]
 
 [[area]]
-name = "OS"
+name = "cmake (T1)"
+paths = ["cmake/**"]
+
+[[area]]
+name = "tools (T2)"
+paths = ["tools/**"]
+
+[[area]]
+name = ".github (T2)"
+paths = [".github/**"]
+
+[[area]]
+name = "os (T0 + T1 + T2)"
 paths = ["os/**"]
+
+[[area]]
+name = "Root files"
+paths = ["*"]
