@@ -1,8 +1,18 @@
-include(GNUInstallDirs)
+if(CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
+  set(LOADER_ARCH amd64)
+  set(LOADER_EFI_NAME "BOOTX64")
+elseif(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
+  set(LOADER_ARCH arm64)
+  set(LOADER_EFI_NAME "BOOTAA64")
+else()
+  message(FATAL_ERROR "Loader supports amd64 and arm64, not ${CMAKE_SYSTEM_PROCESSOR}")
+endif()
 
-add_library(nos-loader STATIC)
-add_library(nos::loader ALIAS nos-loader)
-set_target_properties(nos-loader PROPERTIES EXPORT_NAME loader)
+add_executable(nos-loader)
+set_target_properties(nos-loader PROPERTIES
+  OUTPUT_NAME "${LOADER_EFI_NAME}"
+  SUFFIX ".EFI"
+)
 
 target_sources(nos-loader
   PRIVATE
@@ -11,25 +21,16 @@ target_sources(nos-loader
 
 target_link_libraries(nos-loader
   PRIVATE
-    libauxid-core
+    Auxid::libauxid-core
     nos::base
+)
+
+target_link_options(nos-loader PRIVATE
+  LINKER:-entry:efi_main
+  LINKER:-subsystem:efi_application
 )
 
 install(TARGETS nos-loader
   EXPORT nos-loader-targets
-  ARCHIVE  DESTINATION ${CMAKE_INSTALL_LIBDIR}
-  FILE_SET HEADERS DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
-)
-install(EXPORT nos-loader-targets
-  NAMESPACE   nos::
-  FILE        nos-loader-targets.cmake
-  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/nos-loader
-)
-file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/nos-loader-config.cmake" [=[
-include(CMakeFindDependencyMacro)
-find_dependency(Auxid)
-include("${CMAKE_CURRENT_LIST_DIR}/nos-loader-targets.cmake")
-]=])
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/nos-loader-config.cmake"
-  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/nos-loader
+  DESTINATION ${INSTALL_DIR}
 )
