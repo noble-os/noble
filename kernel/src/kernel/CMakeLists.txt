@@ -1,8 +1,8 @@
-include(GNUInstallDirs)
-
-add_library(nos-kernel STATIC)
-add_library(nos::kernel ALIAS nos-kernel)
-set_target_properties(nos-kernel PROPERTIES EXPORT_NAME kernel)
+add_executable(nos-kernel)
+set_target_properties(nos-kernel PROPERTIES
+  OUTPUT_NAME "kernel"
+  SUFFIX ""
+)
 
 target_sources(nos-kernel
   PRIVATE
@@ -11,25 +11,23 @@ target_sources(nos-kernel
 
 target_link_libraries(nos-kernel
   PRIVATE
-    libauxid-core
+    Auxid::libauxid-core
     nos::base
+)
+
+target_link_options(nos-kernel PRIVATE
+  LINKER:/entry:nos_kernel_main
+  LINKER:/subsystem:native
+  LINKER:/base:0xffffffff80000000
+  LINKER:/dynamicbase
+  LINKER:/align:4096
+  LINKER:/debug:dwarf
+  LINKER:/brepro
+  LINKER:/nodefaultlib
+  LINKER:/opt:noref
 )
 
 install(TARGETS nos-kernel
   EXPORT nos-kernel-targets
-  ARCHIVE  DESTINATION ${CMAKE_INSTALL_LIBDIR}
-  FILE_SET HEADERS DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
-)
-install(EXPORT nos-kernel-targets
-  NAMESPACE   nos::
-  FILE        nos-kernel-targets.cmake
-  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/nos-kernel
-)
-file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/nos-kernel-config.cmake" [=[
-include(CMakeFindDependencyMacro)
-find_dependency(Auxid)
-include("${CMAKE_CURRENT_LIST_DIR}/nos-kernel-targets.cmake")
-]=])
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/nos-kernel-config.cmake"
-  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/nos-kernel
+  DESTINATION ${INSTALL_DIR}
 )
