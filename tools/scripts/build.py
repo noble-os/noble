@@ -1,5 +1,8 @@
 #!/usr/bin/python3
 
+from build_helpers.setup import setup_noble_build
+from build_helpers.util import report_status, report_error, run_cmd_step
+
 import argparse
 import shutil
 import subprocess
@@ -7,11 +10,8 @@ import sys
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
+BUILD_ENV_DIR = ROOT_DIR / ".buildenv"
 SUPPORTED_ARCHS = ("amd64", "arm64")
-
-def run(cmd: list[str]):
-  print("+ " + " ".join(cmd), flush=True)
-  subprocess.run(cmd, cwd=ROOT_DIR, check=True)
 
 def parse_args(args: list[str]) -> argparse.Namespace:
   parser = argparse.ArgumentParser(description="Configure and build NobleOS.")
@@ -23,57 +23,41 @@ def parse_args(args: list[str]) -> argparse.Namespace:
   )
   return parser.parse_args(args)
 
-def submodule_paths() -> list[str]:
-  if not (ROOT_DIR / ".gitmodules").is_file():
-    return []
-  result = subprocess.run(
-    ["git", "config", "--file", ".gitmodules", "--get-regexp", r"^submodule\..*\.path$"],
-    cwd=ROOT_DIR, check=False, capture_output=True, text=True,
-  )
-  if result.returncode not in (0, 1):
-    sys.exit(f"error: failed to read .gitmodules: {result.stderr.strip()}")
-  return [line.split(maxsplit=1)[1] for line in result.stdout.splitlines() if line.strip()]
-
-def ensure_submodules():
-  missing = []
-  for path in submodule_paths():
-    sub_dir = ROOT_DIR / path
-    if not (sub_dir / ".git").exists():
-      missing.append(path)
-
-  if not missing:
-    return
-
-  print(f"Fetching missing submodules: {', '.join(missing)}", flush=True)
-  run(["git", "submodule", "sync", "--recursive", "--", *missing])
-  run(["git", "submodule", "update", "--init", "--recursive", "--", *missing])
-
-def configure(arch: str, build_dir: Path):
-  cmd = ["cmake", "-S", str(ROOT_DIR), "-B", str(build_dir), f"-DNOBLEOS_ARCH={arch}"]
-  if shutil.which("ninja"):
-    cmd += ["-G", "Ninja"]
-  run(cmd)
-
-def build(build_dir: Path):
-  run(["cmake", "--build", str(build_dir)])
-
 def main(args: list[str]):
   opts = parse_args(args[1:])
-  arch = opts.arch
+  selected_arch = opts.arch
 
   if shutil.which("cmake") is None:
-    sys.exit("error: cmake not found in PATH")
+    report_error("Failed to find cmake")
+    exit(-1)
 
-  ensure_submodules()
-
-  build_dir = ROOT_DIR / "out" / arch
-  if not (build_dir / "CMakeCache.txt").is_file():
-    configure(arch, build_dir)
-
-  build(build_dir)
+  if Path(sys.prefix).resolve() != (BUILD_ENV_DIR / "venv").resolve():
+    venv_python = setup_noble_build(ROOT_DIR, BUILD_ENV_DIR)
+    result = subprocess.run(
+        [str(venv_python), str(Path(__file__).resolve()), *sys.argv[1:]]
+    )
+    sys.exit(result.returncode)
 
 if __name__ == "__main__":
   try:
     main(sys.argv)
   except subprocess.CalledProcessError as e:
     sys.exit(e.returncode)
+
+from build_helpers.diskgen import build_disk_image
+
+def buildenv_main(args: list[str]):
+  opts = parse_args(args[1:])
+  selected_arch = opts.arch
+  
+  build_dir = ROOT_DIR / "out" / selected_arch
+  
+  if not (build_dir / "CMakeCache.txt").is_file():
+    run_cmd_step("Configure", ["cmake", "-S", str(ROOT_DIR), "-B", str(build_dir), f"-DNOBLEOS_ARCH={selected_arch}"] + (["-G", "Ninja"] if shutil.which("ninja") else []))
+  
+  run_cmd_step("Build", ["cmake", "--build", str(build_dir)])
+
+  dist_dir = build_dir / "dist"
+  build_disk_image(dist_dir, dist_dir / "nobleos.img", "BOOTX64.EFI" if selected_arch == "amd64" else "BOOTAA64.EFI")
+
+buildenv_main(sys.argv)

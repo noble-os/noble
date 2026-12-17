@@ -5,7 +5,7 @@ import sys
 import venv
 import shutil
 from pathlib import Path
-from util import run_cmd_step, report_status, report_error
+from build_helpers.util import run_cmd_step, report_status, report_error
 
 def submodule_paths(root_dir: Path) -> list[str]:
   if not (root_dir / ".gitmodules").is_file():
@@ -61,7 +61,7 @@ def setup_noble_build(root_dir: Path, build_env_dir: Path) -> Path:
         return venv_python
     shutil.rmtree(build_env_dir)
 
-  report_status("Setting up repo for the first build..")
+  report_status("Setting up for the First Build..")
   ensure_submodules(root_dir)
   build_env_dir.mkdir(exist_ok=True)
   return setup_venv(root_dir, build_env_dir)

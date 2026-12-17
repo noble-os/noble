@@ -1,2 +1,3 @@
 pyfatfs
 gpt_image
+setuptools<82
