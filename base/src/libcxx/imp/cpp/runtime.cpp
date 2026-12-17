@@ -2,18 +2,17 @@
 
 #include <stdarg.h>
 #include <stddef.h>
-#include <stdint.h>
 
 #include <new>
 
 namespace
 {
 
-  constexpr size_t kDefaultAlign = __STDCPP_DEFAULT_NEW_ALIGNMENT__;
+  constexpr size_t K_DEFAULT_ALIGN = __STDCPP_DEFAULT_NEW_ALIGNMENT__;
 
   auto allocate(size_t size, size_t align) noexcept -> void *
   {
-    return auxid_heap_alloc(size != 0 ? size : 1, align < kDefaultAlign ? kDefaultAlign : align);
+    return auxid_heap_alloc(size != 0 ? size : 1, align < K_DEFAULT_ALIGN ? K_DEFAULT_ALIGN : align);
   }
 
   auto allocate_or_panic(size_t size, size_t align) noexcept -> void *
@@ -26,7 +25,7 @@ namespace
 
   auto release(void *p) noexcept -> void
   {
-    auxid_heap_free(p, 0, kDefaultAlign);
+    auxid_heap_free(p, 0, K_DEFAULT_ALIGN);
   }
 
   auto format_abort(char *out, size_t cap, const char *format, va_list args) noexcept -> void
@@ -115,12 +114,12 @@ namespace std::inline _LIBCPP_ABI_NAMESPACE
 
 auto operator new(size_t size) -> void *
 {
-  return allocate_or_panic(size, kDefaultAlign);
+  return allocate_or_panic(size, K_DEFAULT_ALIGN);
 }
 
 auto operator new[](size_t size) -> void *
 {
-  return allocate_or_panic(size, kDefaultAlign);
+  return allocate_or_panic(size, K_DEFAULT_ALIGN);
 }
 
 auto operator new(size_t size, std::align_val_t align) -> void *
@@ -135,12 +134,12 @@ auto operator new[](size_t size, std::align_val_t align) -> void *
 
 auto operator new(size_t size, const std::nothrow_t &) noexcept -> void *
 {
-  return allocate(size, kDefaultAlign);
+  return allocate(size, K_DEFAULT_ALIGN);
 }
 
 auto operator new[](size_t size, const std::nothrow_t &) noexcept -> void *
 {
-  return allocate(size, kDefaultAlign);
+  return allocate(size, K_DEFAULT_ALIGN);
 }
 
 auto operator new(size_t size, std::align_val_t align, const std::nothrow_t &) noexcept -> void *
