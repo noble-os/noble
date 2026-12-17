@@ -1,0 +1,2 @@
+pyfatfs
+gpt_image
