@@ -13,5 +13,7 @@ Noble OS source adopts IASoft trust levels:
 | base | T0 |
 | loader | T0 |
 | kernel | T0 |
+| cmake | T1 |
+| tools | T2 |
 | .github | T2 |
 | os | T0 + T1 + T2 |
