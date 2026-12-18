@@ -2,4 +2,6 @@
 # NobleOS - Copyright (C) 2026 IASoft PVT LTD <contact@iasoft.dev>
 
 add_subdirectory(efi/)
-add_subdirectory(loader/)
+add_subdirectory(base/)
+add_subdirectory(l1/)
+add_subdirectory(l2/)
