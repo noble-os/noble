@@ -148,9 +148,11 @@ def build_disk_image(dist_dir: Path, out_disk_path: Path, boot_efi_name: str):
     def setup_efi_part(f):
       f.makedirs("/EFI/BOOT")
       f.write_file(f"/EFI/BOOT/{boot_efi_name}", (dist_dir / "bin" / boot_efi_name).read_bytes())
-      f.write_file(f"/EFI/BOOT/LOADER.EFI", (dist_dir / "bin" / "LOADER.EFI").read_bytes())
+
+      f.makedirs("/EFI/NOBLE")
+      f.write_file(f"/EFI/NOBLE/LOADER.EFI", (dist_dir / "bin" / "LOADER.EFI").read_bytes())
       for res in sorted(LOADER_RES_DIR.rglob("*")):
-        dest = f"/EFI/BOOT/{res.relative_to(LOADER_RES_DIR).as_posix()}"
+        dest = f"/EFI/NOBLE/{res.relative_to(LOADER_RES_DIR).as_posix()}"
         if res.is_dir():
           f.makedirs(dest)
         else:
