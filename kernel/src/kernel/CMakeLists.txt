@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# NobleOS - Copyright (C) 2026 IASoft PVT LTD <contact@iasoft.dev>
+
 add_executable(nos-kernel)
 set_target_properties(nos-kernel PROPERTIES
   OUTPUT_NAME "kernel"

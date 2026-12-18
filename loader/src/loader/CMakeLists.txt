@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# NobleOS - Copyright (C) 2026 IASoft PVT LTD <contact@iasoft.dev>
+
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
   set(LOADER_ARCH amd64)
   set(LOADER_EFI_NAME "BOOTX64")
