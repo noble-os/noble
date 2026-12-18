@@ -31,6 +31,7 @@ target_link_libraries(nos-loader
   PRIVATE
     Auxid::libauxid-core
     nos::base
+    nos::loader::efi
 )
 
 target_link_options(nos-loader PRIVATE
