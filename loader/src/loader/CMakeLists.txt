@@ -20,6 +20,7 @@ set_target_properties(nos-loader PROPERTIES
 target_sources(nos-loader
   PRIVATE
     cpp/loader.cpp
+    cpp/platform.cpp
 )
 
 target_include_directories(nos-loader
