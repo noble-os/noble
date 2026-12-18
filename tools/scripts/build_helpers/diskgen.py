@@ -15,6 +15,7 @@ from gpt_image.partition import Partition, PartitionType
 from build_helpers.util import report_status, report_error
 
 OUT_DISK_SECTOR_SIZE = 512
+LOADER_RES_DIR = Path(__file__).resolve().parents[3] / "loader" / "res"
 
 class FatWriter:
   def __init__(self, fat: PyFat):
@@ -148,6 +149,12 @@ def build_disk_image(dist_dir: Path, out_disk_path: Path, boot_efi_name: str):
       f.makedirs("/EFI/BOOT")
       f.write_file(f"/EFI/BOOT/{boot_efi_name}", (dist_dir / "bin" / boot_efi_name).read_bytes())
       f.write_file(f"/EFI/BOOT/LOADER.EFI", (dist_dir / "bin" / "LOADER.EFI").read_bytes())
+      for res in sorted(LOADER_RES_DIR.rglob("*")):
+        dest = f"/EFI/BOOT/{res.relative_to(LOADER_RES_DIR).as_posix()}"
+        if res.is_dir():
+          f.makedirs(dest)
+        else:
+          f.write_file(dest, res.read_bytes())
 
     def setup_os_part(f):
       f.write_file("/kernel", (dist_dir / "bin" / "kernel").read_bytes())
