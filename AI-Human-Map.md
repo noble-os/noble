@@ -8,14 +8,15 @@ Who wrote the code in this repository: Claude and IASoft Engineers. How it's mea
 
 | Area | Lines | Claude | IASoft Engineers | Mostly |
 | --- | --- | --- | --- | --- |
-| base (T0) | 739 | 0.0% | 100.0% | IASoft Engineers |
-| loader (T0) | 1,513 | 0.0% | 100.0% | IASoft Engineers |
+| base (T0) | 964 | 0.0% | 100.0% | IASoft Engineers |
+| loader (T0) | 1,820 | 0.0% | 100.0% | IASoft Engineers |
 | kernel (T0) | 90 | 0.0% | 100.0% | IASoft Engineers |
-| cmake (T1) | 87 | 0.0% | 100.0% | IASoft Engineers |
-| tools (T2) | 675 | 74.1% | 25.9% | Claude |
+| cmake (T1) | 87 | 2.3% | 97.7% | IASoft Engineers |
+| tools (T2) | 757 | 76.9% | 23.1% | Claude |
 | .github (T2) | 21 | 100.0% | 0.0% | Claude |
 | os (T0 + T1 + T2) | 89 | 0.0% | 100.0% | IASoft Engineers |
-| Root files | 170 | 0.0% | 100.0% | IASoft Engineers |
+| Root files | 193 | 10.9% | 89.1% | IASoft Engineers |
+| Other | 8 | 0.0% | 100.0% | IASoft Engineers |
 
 Measured at the code in `HEAD`. Percentages are rounded.
 
