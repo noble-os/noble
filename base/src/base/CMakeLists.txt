@@ -18,6 +18,7 @@ target_sources(nos-base
       inc/base/base.hpp
       inc/base/platform.hpp
       inc/base/print.hpp
+      inc/base/pe.hpp
 )
 
 target_link_libraries(nos-base
