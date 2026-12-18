@@ -147,6 +147,7 @@ def build_disk_image(dist_dir: Path, out_disk_path: Path, boot_efi_name: str):
     def setup_efi_part(f):
       f.makedirs("/EFI/BOOT")
       f.write_file(f"/EFI/BOOT/{boot_efi_name}", (dist_dir / "bin" / boot_efi_name).read_bytes())
+      f.write_file(f"/EFI/BOOT/LOADER.EFI", (dist_dir / "bin" / "LOADER.EFI").read_bytes())
 
     def setup_os_part(f):
       f.write_file("/kernel", (dist_dir / "bin" / "kernel").read_bytes())
