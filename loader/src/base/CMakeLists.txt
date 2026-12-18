@@ -6,11 +6,13 @@ add_library(nos::loader::base ALIAS nos-loader-base)
 
 target_sources(nos-loader-base
   PRIVATE
-    imp/cpp/loader.cpp
+    imp/cpp/loader-base.cpp
     imp/cpp/platform.cpp
   PUBLIC
     FILE_SET HEADERS
     BASE_DIRS inc
+    FILES
+      inc/loader-base/loader-base.hpp
 )
 
 target_include_directories(nos-loader-base

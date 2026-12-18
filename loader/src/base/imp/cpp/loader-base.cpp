@@ -15,23 +15,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-#include <loader.hpp>
+#include <loader-base/loader-base.hpp>
 #include <platform.hpp>
-#include <base/print.hpp>
-
-namespace nos::loader
-{
-  auto run() -> efi::EfiResult<>
-  {
-    base::print("Hello from Noble Loader!");
-
-    while (true)
-    {
-    }
-
-    return {};
-  }
-} // namespace nos::loader
 
 extern "C"
 {
