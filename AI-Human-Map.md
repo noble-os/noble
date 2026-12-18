@@ -12,7 +12,7 @@ Who wrote the code in this repository: Claude and IASoft Engineers. How it's mea
 | loader (T0) | 1,820 | 0.0% | 100.0% | IASoft Engineers |
 | kernel (T0) | 90 | 0.0% | 100.0% | IASoft Engineers |
 | cmake (T1) | 87 | 2.3% | 97.7% | IASoft Engineers |
-| tools (T2) | 757 | 76.9% | 23.1% | Claude |
+| tools (T2) | 764 | 77.1% | 22.9% | Claude |
 | .github (T2) | 21 | 100.0% | 0.0% | Claude |
 | os (T0 + T1 + T2) | 89 | 0.0% | 100.0% | IASoft Engineers |
 | Root files | 193 | 10.9% | 89.1% | IASoft Engineers |
