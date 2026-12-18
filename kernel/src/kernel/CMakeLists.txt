@@ -12,6 +12,11 @@ target_sources(nos-kernel
     cpp/kernel.cpp
 )
 
+target_include_directories(nos-kernel
+  PRIVATE
+    hpp
+)
+
 target_link_libraries(nos-kernel
   PRIVATE
     Auxid::libauxid-core

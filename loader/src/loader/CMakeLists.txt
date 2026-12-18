@@ -22,6 +22,11 @@ target_sources(nos-loader
     cpp/loader.cpp
 )
 
+target_include_directories(nos-loader
+  PRIVATE
+    hpp
+)
+
 target_link_libraries(nos-loader
   PRIVATE
     Auxid::libauxid-core

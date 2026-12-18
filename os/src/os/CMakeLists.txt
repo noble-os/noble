@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# NobleOS - Copyright (C) 2026 IASoft PVT LTD <contact@iasoft.dev>
+
 include(GNUInstallDirs)
 
 add_library(nos-os STATIC)
@@ -8,8 +11,11 @@ target_sources(nos-os
   PRIVATE
     cpp/os.cpp
 )
-# SPDX-License-Identifier: GPL-3.0-or-later
-# NobleOS - Copyright (C) 2026 IASoft PVT LTD <contact@iasoft.dev>
+
+target_include_directories(nos-os
+  PRIVATE
+    hpp
+)
 
 target_link_libraries(nos-os
   PRIVATE
