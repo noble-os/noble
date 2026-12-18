@@ -14,6 +14,10 @@ target_sources(nos-base
   PUBLIC
     FILE_SET HEADERS
     BASE_DIRS inc
+    FILES
+      inc/base/base.hpp
+      inc/base/platform.hpp
+      inc/base/print.hpp
 )
 
 target_link_libraries(nos-base

@@ -26,11 +26,12 @@ namespace nos::loader
   }
 } // namespace nos::loader
 
+#include <base/platform.hpp>
+
 using namespace nos::loader;
 
 extern "C" auto EFIAPI efi_main(efi::Handle image_handle, efi::SystemTable *system_table) -> efi::EStatus
 {
   auto result = run(image_handle);
-  return efi::EStatus::Success; // disabled till I add auxid hooks impl result.is_ok() ? efi::EStatus::Success :
-                                // result.unwrap_err();
+  return result.is_ok() ? efi::EStatus::Success : result.unwrap_err();
 }
