@@ -35,7 +35,7 @@ set(NOBLE_ABI_FLAGS "-ffreestanding -fshort-wchar -mno-red-zone -mno-stack-arg-p
 set(CMAKE_C_FLAGS_INIT   "${NOBLE_ABI_FLAGS} ${NOBLE_C_INCLUDES}")
 set(CMAKE_CXX_FLAGS_INIT "${NOBLE_ABI_FLAGS} ${NOBLE_FREESTANDING_INCLUDES} -fno-exceptions -fno-rtti")
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
-set(CMAKE_EXE_LINKER_FLAGS_INIT "-fuse-ld=lld-link -nostdlib")
+set(CMAKE_EXE_LINKER_FLAGS_INIT "-fuse-ld=lld-link -nostdlib -Wl,-ignore:longsections")
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
