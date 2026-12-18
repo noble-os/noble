@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# SPDX-License-Identifier: GPL-3.0-or-later
+# NobleOS - Copyright (C) 2026 IASoft PVT LTD <contact@iasoft.dev>
+
 """Measure who wrote the code at HEAD and write the measured part of AI-Human-Map.md.
 
   python3 tools/authorship_map.py          rewrite the measured part

@@ -1,5 +1,8 @@
 #!/usr/bin/python3
 
+# SPDX-License-Identifier: GPL-3.0-or-later
+# NobleOS - Copyright (C) 2026 IASoft PVT LTD <contact@iasoft.dev>
+
 import subprocess
 
 def report_status(s):
