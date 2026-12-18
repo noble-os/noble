@@ -19,5 +19,5 @@
 
 typedef struct
 {
-  int __opaque;
+  int __opaque; // NOLINT(readability-identifier-naming)
 } mbstate_t;

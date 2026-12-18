@@ -37,7 +37,8 @@ extern "C"
 {
   using namespace nos::loader;
 
-  int _fltused = 0; // MSVC-ABI targets ref this
+  // MSVC-ABI targets ref this
+  int _fltused = 0; // NOLINT(readability-identifier-naming)
 
   auto EFIAPI efi_main(efi::Handle image_handle, efi::SystemTable *system_table) -> efi::EStatus
   {
