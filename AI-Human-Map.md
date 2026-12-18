@@ -8,7 +8,7 @@ Who wrote the code in this repository: Claude and IASoft Engineers. How it's mea
 
 | Area | Lines | Claude | IASoft Engineers | Mostly |
 | --- | --- | --- | --- | --- |
-| base (T0) | 964 | 0.0% | 100.0% | IASoft Engineers |
+| base (T0) | 1,087 | 0.0% | 100.0% | IASoft Engineers |
 | loader (T0) | 1,820 | 0.0% | 100.0% | IASoft Engineers |
 | kernel (T0) | 90 | 0.0% | 100.0% | IASoft Engineers |
 | cmake (T1) | 87 | 2.3% | 97.7% | IASoft Engineers |
