@@ -17,3 +17,9 @@
 
 #pragma once
 
+import auxid;
+
+namespace nos::base
+{
+  using namespace au;
+}

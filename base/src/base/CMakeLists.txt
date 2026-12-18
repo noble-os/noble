@@ -10,6 +10,7 @@ set_target_properties(nos-base PROPERTIES EXPORT_NAME base)
 target_sources(nos-base
   PRIVATE
     imp/cpp/base.cpp
+    imp/cpp/platform.cpp
   PUBLIC
     FILE_SET HEADERS
     BASE_DIRS inc
@@ -18,6 +19,7 @@ target_sources(nos-base
 target_link_libraries(nos-base
   PUBLIC
     nos::base::libcxx
+    libauxid-core
 )
 
 install(TARGETS nos-base
