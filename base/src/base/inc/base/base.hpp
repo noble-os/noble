@@ -22,4 +22,6 @@ import auxid;
 namespace nos::base
 {
   using namespace au;
-}
+
+  [[noreturn]] auto halt() noexcept -> void;
+} // namespace nos::base
