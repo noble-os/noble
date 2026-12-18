@@ -16,3 +16,28 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <efi/efi.hpp>
+
+namespace nos::loader::efi
+{
+  Handle g_ih{};
+  SystemTable *g_st{};
+  BootServices *g_bs{};
+  RuntimeServices *g_rs{};
+
+  auto initialize(Handle ih, SystemTable *st) -> void
+  {
+    g_ih = ih;
+    g_st = st;
+    g_bs = st->boot_services;
+    g_rs = st->runtime_services;
+  }
+
+  auto exit_boot_services(Size map_key) -> void
+  {
+    if (!g_bs)
+      return;
+
+    g_st->boot_services->exit_boot_services(g_ih, map_key);
+    g_bs = nullptr;
+  }
+} // namespace nos::loader::efi

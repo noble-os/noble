@@ -26,6 +26,8 @@ namespace nos::base
   using namespace au;
 
   auto write(StringView text) noexcept -> void;
+  auto write(const char *text, size_t length) noexcept -> void;
+
   auto write_cstr(const char *text) noexcept -> void;
   auto write_u64(u64 value) noexcept -> void;
 

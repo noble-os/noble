@@ -27,3 +27,14 @@
 #include <efi/protocol/serial_io.hpp>
 #include <efi/protocol/simple_text.hpp>
 #include <efi/system_table.hpp>
+
+namespace nos::loader::efi
+{
+  extern Handle g_ih;
+  extern SystemTable *g_st;
+  extern BootServices *g_bs;
+  extern RuntimeServices *g_rs;
+
+  auto initialize(Handle ih, SystemTable *st) -> void;
+  auto exit_boot_services(Size map_key) -> void;
+} // namespace nos::loader::efi

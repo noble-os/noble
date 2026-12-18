@@ -17,9 +17,13 @@
 
 #pragma once
 
+import auxid;
+
 #include <efi/efi.hpp>
 
 namespace nos::loader
 {
-  auto run(efi::Handle image) -> efi::EfiResult<>;
-}
+  using namespace au;
+
+  auto run() -> efi::EfiResult<>;
+} // namespace nos::loader
