@@ -18,6 +18,7 @@
 import auxid;
 
 #include <loader-base/loader-base.hpp>
+#include <loader-base/fs.hpp>
 #include <auxid/macros.hpp>
 #include <base/print.hpp>
 
@@ -27,7 +28,8 @@ namespace nos::loader
   {
     efi::g_st->con_out->clear_screen(efi::g_st->con_out);
 
-    base::print("Hello from Noble Loader!");
+    AU_TRY_VAR(noble_icon_file, fs::find_file_on_image_volume(u"\\EFI\\NOBLE\\noble-logo-icon.pix"));
+    AU_TRY_VAR(noble_icon_pixels, fs::read_file(noble_icon_file));
 
     while (true)
     {
