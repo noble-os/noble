@@ -25,7 +25,9 @@ namespace nos::loader::fs
 {
   using namespace au;
 
+  auto open_image_volume() -> efi::EfiResult<efi::FileProtocol *>;
   auto read_file(efi::FileProtocol *file) -> efi::EfiResult<Vec<u8>>;
   auto find_file(const efi::Char16 *name) -> efi::EfiResult<efi::FileProtocol *>;
+  auto find_file_on_image_volume(const efi::Char16 *name) -> efi::EfiResult<efi::FileProtocol *>;
   auto get_image_device_path(const efi::Char16 *path = nullptr) -> efi::EfiResult<efi::DevicePathProtocol *>;
 } // namespace nos::loader::fs

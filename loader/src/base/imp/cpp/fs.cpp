@@ -25,6 +25,32 @@ namespace nos::loader::fs
   using namespace au;
   using namespace efi;
 
+  auto open_image_volume() -> EfiResult<FileProtocol *>
+  {
+    LoadedImageProtocol *loaded{};
+    AU_TRY_DISCARD(check(g_bs->handle_protocol(g_ih, &LoadedImageProtocol::GUID, reinterpret_cast<void **>(&loaded))));
+    if (!loaded || !loaded->device_handle)
+      return fail(EStatus::InvalidParameter);
+
+    SimpleFileSystemProtocol *fs{};
+    AU_TRY_DISCARD(check(
+        g_bs->handle_protocol(loaded->device_handle, &SimpleFileSystemProtocol::GUID, reinterpret_cast<void **>(&fs))));
+
+    FileProtocol *root{};
+    AU_TRY_DISCARD(check(fs->open_volume(fs, &root)));
+    return root;
+  }
+
+  auto find_file_on_image_volume(const Char16 *name) -> EfiResult<FileProtocol *>
+  {
+    AU_TRY_VAR(root, open_image_volume());
+    FileProtocol *file{};
+    auto status = root->open(root, &file, name, FILE_MODE_READ, 0);
+    root->close(root);
+    AU_TRY_DISCARD(check(status));
+    return file;
+  }
+
   auto get_image_device_path(const Char16 *path) -> EfiResult<DevicePathProtocol *>
   {
     LoadedImageProtocol *loaded{};
