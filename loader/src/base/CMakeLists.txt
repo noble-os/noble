@@ -8,10 +8,12 @@ target_sources(nos-loader-base
   PRIVATE
     imp/cpp/loader-base.cpp
     imp/cpp/platform.cpp
+    imp/cpp/fs.cpp
   PUBLIC
     FILE_SET HEADERS
     BASE_DIRS inc
     FILES
+      inc/loader-base/fs.hpp
       inc/loader-base/loader-base.hpp
 )
 
