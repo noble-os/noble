@@ -17,10 +17,13 @@
 
 #pragma once
 
+import auxid;
+
 #include <efi/types.hpp>
 
 namespace nos::loader::efi
 {
+  class BootServices;
 
   enum class EDevicePathType : u8
   {
@@ -34,6 +37,7 @@ namespace nos::loader::efi
 
   inline constexpr u8 END_ENTIRE_DEVICE_PATH_SUBTYPE = 0xff;
   inline constexpr u8 END_INSTANCE_DEVICE_PATH_SUBTYPE = 0x01;
+  inline constexpr u8 FILE_PATH_MEDIA_DEVICE_PATH_SUBTYPE = 0x04;
 
   struct DevicePathProtocol
   {
@@ -43,22 +47,46 @@ namespace nos::loader::efi
     u8 sub_type;
     u8 length[2];
 
-    constexpr auto node_length() const -> u16
+    [[nodiscard]] constexpr auto node_length() const -> u16
     {
       return static_cast<u16>(length[0] | (length[1] << 8));
     }
 
-    constexpr auto is_end() const -> bool
+    [[nodiscard]] constexpr auto is_end() const -> bool
     {
       return type == EDevicePathType::End && sub_type == END_ENTIRE_DEVICE_PATH_SUBTYPE;
     }
 
-    auto next() const -> const DevicePathProtocol *
+    [[nodiscard]] auto next() const -> const DevicePathProtocol *
     {
       return reinterpret_cast<const DevicePathProtocol *>(reinterpret_cast<const u8 *>(this) + node_length());
     }
+
+    static constexpr auto header(EDevicePathType type, u8 sub_type, u16 length) -> DevicePathProtocol
+    {
+      return {type, sub_type, {static_cast<u8>(length), static_cast<u8>(length >> 8)}};
+    }
+
+    static constexpr auto end_entire() -> DevicePathProtocol
+    {
+      return header(EDevicePathType::End, END_ENTIRE_DEVICE_PATH_SUBTYPE, sizeof(DevicePathProtocol));
+    }
+
+    auto device_path_size_without_end(unsigned max_nodes = 64) -> Size
+    {
+      return device_path_size_without_end(this, max_nodes);
+    }
+
+    auto append_file_path(BootServices &bs, const Char16 *path) -> EfiResult<DevicePathProtocol *>
+    {
+      return append_file_path(bs, this, path);
+    }
+
+    static auto device_path_size_without_end(const DevicePathProtocol *path, unsigned max_nodes = 64) -> Size;
+    static auto append_file_path(BootServices &bs, const DevicePathProtocol *device, const Char16 *path)
+        -> EfiResult<DevicePathProtocol *>;
   };
 
   static_assert(sizeof(DevicePathProtocol) == 4);
-
+  static_assert(alignof(DevicePathProtocol) == 1, "device path nodes are only byte-aligned");
 } // namespace nos::loader::efi

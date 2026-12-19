@@ -17,6 +17,8 @@
 
 #pragma once
 
+import auxid;
+
 #include <efi/protocol/device_path.hpp>
 #include <efi/protocol/simple_text.hpp>
 #include <efi/types.hpp>

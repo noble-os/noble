@@ -19,7 +19,7 @@
 
 import auxid;
 
-namespace nos::loader::efi::acpi
+namespace nos::base
 {
 
   using namespace au;
@@ -105,12 +105,12 @@ namespace nos::loader::efi::acpi
     SdtHeader header;
     u32 entries[];
 
-    auto entry_count() const -> usize
+    [[nodiscard]] auto entry_count() const -> usize
     {
       return (header.length - sizeof(SdtHeader)) / sizeof(u32);
     }
 
-    auto entry(usize index) const -> u32
+    [[nodiscard]] auto entry(usize index) const -> u32
     {
       u32 value;
       __builtin_memcpy(&value, reinterpret_cast<const u8 *>(entries) + index * 4, sizeof(value));
@@ -123,12 +123,12 @@ namespace nos::loader::efi::acpi
     SdtHeader header;
     u64 entries[];
 
-    auto entry_count() const -> usize
+    [[nodiscard]] auto entry_count() const -> usize
     {
       return (header.length - sizeof(SdtHeader)) / sizeof(u64);
     }
 
-    auto entry(usize index) const -> u64
+    [[nodiscard]] auto entry(usize index) const -> u64
     {
       u64 value;
       __builtin_memcpy(&value, reinterpret_cast<const u8 *>(entries) + index * 8, sizeof(value));
@@ -463,4 +463,4 @@ private:
   static_assert(sizeof(McfgEntry) == 16);
   static_assert(sizeof(Mcfg) == 44);
 
-} // namespace nos::loader::efi::acpi
+} // namespace nos::base

@@ -7,6 +7,7 @@ add_library(nos::loader::efi ALIAS nos-loader-efi)
 target_sources(nos-loader-efi
   PRIVATE
     imp/cpp/efi.cpp
+    imp/cpp/protocol/device_path.cpp
   PUBLIC
     FILE_SET HEADERS
     BASE_DIRS inc

@@ -16,6 +16,7 @@ target_sources(nos-base
     BASE_DIRS inc
     FILES
       inc/base/base.hpp
+      inc/base/acpi.hpp
       inc/base/platform.hpp
       inc/base/print.hpp
       inc/base/pe.hpp

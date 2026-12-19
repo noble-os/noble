@@ -18,7 +18,6 @@
 #pragma once
 
 #include <efi/types.hpp>
-#include <efi/acpi.hpp>
 #include <efi/protocol/device_path.hpp>
 #include <efi/protocol/file.hpp>
 #include <efi/protocol/graphics_output.hpp>
