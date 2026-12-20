@@ -78,15 +78,23 @@ namespace nos::loader
     if (!gop)
       panic("failed to find a suitable GOP.");
 
-    AU_TRY_VAR(noble_icon_file, fs::find_file_on_image_volume(u"\\EFI\\NOBLE\\noble-logo-icon.pix"));
+    AU_TRY_VAR(noble_icon_file, fs::find_file_on_image_volume(u"\\EFI\\NOBLE\\noble-logo-mark.pix"));
     AU_TRY_VAR(noble_icon_pixels, fs::read_file(noble_icon_file));
+    noble_icon_file->close(noble_icon_file);
+
+    const auto screen_w = gop->mode->info->horizontal_resolution;
+    const auto screen_h = gop->mode->info->vertical_resolution;
 
     u32 w{}, h{};
     memcpy(&w, &noble_icon_pixels[0], sizeof(u32));
     memcpy(&h, &noble_icon_pixels[4], sizeof(u32));
     gop->blt(gop, (efi::GraphicsOutputBltPixel *) &noble_icon_pixels[8],
-             efi::EGraphicsOutputBltOperation::BltBufferToVideo, 0, 0, 0, 0, w, h,
+             efi::EGraphicsOutputBltOperation::BltBufferToVideo, 0, 0, (screen_w - w) / 2, (screen_h - h) / 2, w, h,
              w * sizeof(efi::GraphicsOutputBltPixel));
+
+    AU_TRY_VAR(loader_l2_img_file, fs::find_file_on_image_volume(u"\\EFI\\NOBLE\\LOADER.EFI"));
+
+    loader_l2_img_file->close(loader_l2_img_file);
 
     while (true)
     {
