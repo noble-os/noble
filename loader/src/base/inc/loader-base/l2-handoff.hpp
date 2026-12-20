@@ -28,6 +28,7 @@ namespace nos::loader::base
 
   struct L2HandoffData
   {
+    efi::GraphicsOutputProtocol *gop{};
     nos::base::IFramebuffer *fb{};
     u8 *logo_mark_pix_data{};
   };

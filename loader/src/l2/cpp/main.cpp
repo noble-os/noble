@@ -19,6 +19,7 @@ import auxid;
 
 #include <loader-base/loader-base.hpp>
 #include <loader-base/l2-handoff.hpp>
+#include <loader-base/fs.hpp>
 #include <auxid/macros.hpp>
 #include <base/print.hpp>
 
@@ -33,10 +34,17 @@ namespace nos::loader
     if (loaded_image->load_options_size != sizeof(base::L2HandoffData))
       panic("invalid data was passed in load options.");
     const auto handoff_data = (base::L2HandoffData *) loaded_image->load_options;
+    const auto fb = handoff_data->fb;
 
-    handoff_data->fb->fill_pixels(0, 0, 100, 100, 0, 100, 0);
+    AU_TRY_VAR(noble_text_logo_file, fs::find_file_on_image_volume(u"\\EFI\\NOBLE\\noble-logo-text.pix"));
+    AU_TRY_VAR(noble_text_logo_pixels, fs::read_file(noble_text_logo_file));
+    noble_text_logo_file->close(noble_text_logo_file);
 
-    nos::base::print("Hello from Noble Loader 2!");
+    fb->clear();
+
+    const auto gap = 50;
+    fb->put_pix_image_center(fb->get_width() / 2, fb->get_height() / 2 - gap, handoff_data->logo_mark_pix_data);
+    fb->put_pix_image_center(fb->get_width() / 2, fb->get_height() / 2 + gap, noble_text_logo_pixels.data());
 
     while (true)
     {

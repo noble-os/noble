@@ -110,6 +110,7 @@ namespace nos::loader
     fb->put_pix_image_center(fb->get_width() / 2, fb->get_height() / 2, noble_icon_pixels.data());
 
     base::L2HandoffData handoff_data{
+        .gop = gop,
         .fb = fb,
         .logo_mark_pix_data = noble_icon_pixels.data(),
     };
