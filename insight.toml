@@ -1,0 +1,69 @@
+# Top-level keys first: a key after a [[section]] table belongs to that table.
+owners = ["dev0@iasoft.dev"]
+engineers = ["*@iasoft.dev"]
+excluded = []
+not_code = ["**/*.md", "docs/**", "LICENSE", ".gitignore", ".gitmodules"]
+
+# Sections are matched in order; the first match wins. Every file of code must match one.
+# All sections start unenforced; switch one on once its required level has been recorded.
+
+[[section]]
+name = "base"
+paths = ["base/**"]
+required = 5
+enforce = false
+
+[[section]]
+name = "loader"
+paths = ["loader/**"]
+required = 5
+enforce = false
+
+[[section]]
+name = "kernel"
+paths = ["kernel/**"]
+required = 5
+enforce = false
+
+# os/ build files sit at the same level as cmake/; listed before os/src so they match first.
+[[section]]
+name = "os/build"
+paths = ["os/**/CMakeLists.txt", "os/**/*.cmake"]
+required = 3
+enforce = false
+
+[[section]]
+name = "os/src"
+paths = ["os/src/**"]
+required = 5
+enforce = false
+
+[[section]]
+name = "os/dev"
+paths = ["os/.clangd"]
+required = 1
+enforce = false
+
+[[section]]
+name = "cmake"
+paths = ["cmake/**", "CMakeLists.txt"]
+required = 3
+enforce = false
+
+[[section]]
+name = "tools"
+paths = ["tools/**"]
+required = 1
+enforce = false
+
+[[section]]
+name = ".github"
+paths = [".github/**"]
+required = 1
+enforce = false
+
+[[section]]
+name = "dev-config"
+paths = [".clang-format", ".clang-tidy", ".clangd", ".vscode/**"]
+required = 1
+enforce = false

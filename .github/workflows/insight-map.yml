@@ -1,4 +1,4 @@
-name: AI-Human-Map
+name: Insight-Map
 
 on:
   pull_request:
@@ -21,4 +21,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python3 tools/authorship_map.py --check --allow-stale
+      - if: github.event_name == 'pull_request'
+        run: python3 tools/insight_map.py --check --allow-stale --base "${{ github.event.pull_request.base.sha }}"
+      - if: github.event_name != 'pull_request'
+        run: python3 tools/insight_map.py --check --allow-stale
