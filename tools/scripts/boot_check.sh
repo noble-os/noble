@@ -49,7 +49,7 @@ case "$ARCH" in
     FW_VARS="${NOBLE_FW_VARS-$(first_existing /usr/share/AAVMF/AAVMF_VARS.fd)}"
     # ramfb gives the firmware a linear GOP framebuffer, which the loader requires.
     MACHINE=(-machine virt -cpu max -device ramfb -device qemu-xhci -device usb-kbd)
-    DISK=(-drive "if=none,id=hd0,format=raw,file=$WORK_DIR/nobleos.img" -device virtio-blk-pci,drive=hd0)
+    DISK=(-drive "if=none,id=hd0,format=raw,file=$WORK_DIR/nobleos.img" -device virtio-blk-pci,drive=hd0,romfile=)
     ;;
   *)
     echo "unknown arch: $ARCH" >&2
