@@ -23,6 +23,7 @@ import auxid;
 #include <auxid/macros.hpp>
 #include <base/print.hpp>
 #include <base/framebuffer.hpp>
+#include <cpu-check.hpp>
 
 namespace nos::loader
 {
@@ -98,6 +99,14 @@ namespace nos::loader
 
   auto run() -> efi::EfiResult<>
   {
+    efi::g_st->con_out->clear_screen(efi::g_st->con_out);
+
+    {
+      const auto result = check_cpu();
+      if (result.is_err())
+        panic(result.err().c_str());
+    }
+
     const auto [gop, fb] = get_framebuffer();
     if (!gop)
       panic("failed to find a suitable GOP.");
