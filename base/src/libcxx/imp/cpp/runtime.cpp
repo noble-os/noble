@@ -111,6 +111,18 @@ namespace
 
 } // namespace
 
+// NOLINTNEXTLINE
+extern "C" auto _purecall() -> int
+{
+  auxid_panic("pure virtual function called", __FILE__, __LINE__);
+}
+
+// NOLINTNEXTLINE
+extern "C" auto __cxa_pure_virtual() -> void
+{
+  auxid_panic("pure virtual function called", __FILE__, __LINE__);
+}
+
 namespace std
 {
   const nothrow_t nothrow{};

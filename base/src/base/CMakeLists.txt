@@ -20,6 +20,7 @@ target_sources(nos-base
       inc/base/platform.hpp
       inc/base/print.hpp
       inc/base/pe.hpp
+      inc/base/framebuffer.hpp
 )
 
 target_link_libraries(nos-base

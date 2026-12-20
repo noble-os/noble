@@ -21,18 +21,26 @@ import auxid;
 #include <loader-base/fs.hpp>
 #include <auxid/macros.hpp>
 #include <base/print.hpp>
-#include <string.h>
+#include <base/framebuffer.hpp>
 
 namespace nos::loader
 {
+  struct Framebuffer
+  {
+    efi::GraphicsOutputProtocol *gop{};
+    base::IFramebuffer *fb{};
+  };
+
   auto find_linear_fb_gop() -> efi::GraphicsOutputProtocol *
   {
     efi::GraphicsOutputProtocol *result = nullptr;
 
     static const auto has_linear_fb = [](efi::GraphicsOutputProtocol *gop) -> bool {
-      return gop && gop->mode && gop->mode->info &&
-             gop->mode->info->pixel_format != efi::EGraphicsPixelFormat::PixelBltOnly &&
-             gop->mode->frame_buffer_base != 0;
+      if (!gop || !gop->mode || !gop->mode->info || gop->mode->frame_buffer_base == 0)
+        return false;
+      const auto format = gop->mode->info->pixel_format;
+      return format == efi::EGraphicsPixelFormat::PixelRedGreenBlueReserved8BitPerColor ||
+             format == efi::EGraphicsPixelFormat::PixelBlueGreenRedReserved8BitPerColor;
     };
 
     auto s = efi::g_bs->handle_protocol(efi::g_st->console_out_handle, &efi::GraphicsOutputProtocol::GUID,
@@ -70,11 +78,26 @@ namespace nos::loader
     return result;
   }
 
+  auto get_framebuffer() -> Framebuffer
+  {
+    const auto gop = find_linear_fb_gop();
+    if (!gop)
+      return {};
+
+    const auto *const info = gop->mode->info;
+    auto *const memory = reinterpret_cast<void *>(gop->mode->frame_buffer_base);
+    const auto width = info->horizontal_resolution;
+    const auto height = info->vertical_resolution;
+    const auto stride = info->pixels_per_scan_line;
+
+    if (info->pixel_format == efi::EGraphicsPixelFormat::PixelRedGreenBlueReserved8BitPerColor)
+      return {gop, base::IFramebuffer::create_rgbx(memory, width, height, stride)};
+    return {gop, base::IFramebuffer::create_bgrx(memory, width, height, stride)};
+  }
+
   auto run() -> efi::EfiResult<>
   {
-    efi::g_st->con_out->clear_screen(efi::g_st->con_out);
-
-    const auto gop = find_linear_fb_gop();
+    const auto [gop, fb] = get_framebuffer();
     if (!gop)
       panic("failed to find a suitable GOP.");
 
@@ -83,15 +106,15 @@ namespace nos::loader
       AU_TRY_VAR(noble_icon_pixels, fs::read_file(noble_icon_file));
       noble_icon_file->close(noble_icon_file);
 
-      const auto screen_w = gop->mode->info->horizontal_resolution;
-      const auto screen_h = gop->mode->info->vertical_resolution;
+      fb->clear();
+      fb->put_pix_image(0, 0, noble_icon_pixels.data());
 
-      u32 w{}, h{};
-      memcpy(&w, &noble_icon_pixels[0], sizeof(u32));
-      memcpy(&h, &noble_icon_pixels[4], sizeof(u32));
-      gop->blt(gop, (efi::GraphicsOutputBltPixel *) &noble_icon_pixels[8],
-               efi::EGraphicsOutputBltOperation::BltBufferToVideo, 0, 0, (screen_w - w) / 2, (screen_h - h) / 2, w, h,
-               w * sizeof(efi::GraphicsOutputBltPixel));
+      // u32 w{}, h{};
+      // memcpy(&w, &noble_icon_pixels[0], sizeof(u32));
+      // memcpy(&h, &noble_icon_pixels[4], sizeof(u32));
+      // gop->blt(gop, (efi::GraphicsOutputBltPixel *) &noble_icon_pixels[8],
+      //          efi::EGraphicsOutputBltOperation::BltBufferToVideo, 0, 0, (screen_w - w) / 2, (screen_h - h) / 2, w,
+      //          h, w * sizeof(efi::GraphicsOutputBltPixel));
     }
 
     efi::Handle l2_handle{};
