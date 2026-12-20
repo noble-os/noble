@@ -41,7 +41,7 @@ def setup_venv(root_dir: Path, build_env_dir: Path) -> Path:
     exit(-1)
   package_list = []
   with open(package_list_path, "r") as f:
-    package_list = f.read().split("\n")
+    package_list = [line.strip() for line in f if line.strip() and not line.lstrip().startswith("#")]
 
   venv_dir = build_env_dir / "venv"
   venv_python = (venv_dir / "Scripts" / "python.exe") if (sys.platform == "win32") else (venv_dir / "bin" / "python")

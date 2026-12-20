@@ -11,6 +11,7 @@ Who holds verified insight into the code in this repository. How it's measured: 
 | base | L5 |  |  |  | Not enforced |
 | loader | L5 |  |  |  | Not enforced |
 | kernel | L5 |  |  |  | Not enforced |
+| hal | L5 |  |  |  | Not enforced |
 | os/build | L3 |  |  |  | Not enforced |
 | os/src | L5 |  |  |  | Not enforced |
 | os/dev | L1 |  |  |  | Not enforced |

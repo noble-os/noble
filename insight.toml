@@ -25,6 +25,12 @@ paths = ["kernel/**"]
 required = 5
 enforce = false
 
+[[section]]
+name = "hal"
+paths = ["hal/**"]
+required = 5
+enforce = false
+
 # os/ build files sit at the same level as cmake/; listed before os/src so they match first.
 [[section]]
 name = "os/build"
