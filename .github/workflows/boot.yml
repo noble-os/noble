@@ -44,7 +44,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ninja-build cmake \
-            ${{ matrix.arch == 'amd64' && 'qemu-system-x86 ovmf' || 'qemu-system-arm qemu-efi-aarch64' }}
+            ${{ matrix.arch == 'amd64' && 'qemu-system-x86 ovmf ipxe-qemu' || 'qemu-system-arm qemu-efi-aarch64 ipxe-qemu' }}
 
       - name: Build
         run: python3 tools/scripts/build.py --arch ${{ matrix.arch }}

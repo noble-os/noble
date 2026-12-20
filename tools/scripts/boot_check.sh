@@ -82,7 +82,7 @@ fi
 
 echo "Booting $ARCH with $FW_CODE (timeout ${TIMEOUT}s)"
 "$QEMU" "${MACHINE[@]}" -m 1G -smp 1 "${FLASH[@]}" "${DISK[@]}" \
-  -display none -monitor none -no-reboot -serial "file:$SERIAL_LOG" &
+  -nic none -display none -monitor none -no-reboot -serial "file:$SERIAL_LOG" &
 QEMU_PID=$!
 trap 'kill "$QEMU_PID" 2>/dev/null || true' EXIT
 
