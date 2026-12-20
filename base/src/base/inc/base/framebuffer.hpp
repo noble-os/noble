@@ -48,8 +48,9 @@ public:
     inline auto clear() -> void;
 
     inline auto put_pixel(u32 x, u32 y, const Pixel &p) -> void;
-    inline auto put_pix_image(u32 x, u32 y, const u8 *pix_image_buffer) -> void;
     inline auto fill_pixels(u32 x, u32 y, u32 w, u32 h, const Pixel &p) -> void;
+    inline auto put_pix_image_topleft(u32 x, u32 y, const u8 *pix_image_buffer) -> void;
+    inline auto put_pix_image_center(u32 x, u32 y, const u8 *pix_image_buffer) -> void;
 
     virtual auto put_pixel(u32 x, u32 y, u8 b, u8 g, u8 r) -> void = 0;
     virtual auto fill_pixels(u32 x, u32 y, u32 w, u32 h, u8 b, u8 g, u8 r) -> void = 0;
@@ -226,7 +227,7 @@ public:
     put_pixel(x, y, p.b, p.g, p.r);
   }
 
-  auto IFramebuffer::put_pix_image(u32 x, u32 y, const u8 *pix_image_buffer) -> void
+  auto IFramebuffer::put_pix_image_topleft(u32 x, u32 y, const u8 *pix_image_buffer) -> void
   {
     if (!pix_image_buffer)
       return;
@@ -234,6 +235,16 @@ public:
     memcpy(&w, &pix_image_buffer[0], sizeof(u32));
     memcpy(&h, &pix_image_buffer[4], sizeof(u32));
     put_pixels(x, y, reinterpret_cast<const Pixel *>(&pix_image_buffer[8]), w, h);
+  }
+
+  auto IFramebuffer::put_pix_image_center(u32 x, u32 y, const u8 *pix_image_buffer) -> void
+  {
+    if (!pix_image_buffer)
+      return;
+    u32 w{}, h{};
+    memcpy(&w, &pix_image_buffer[0], sizeof(u32));
+    memcpy(&h, &pix_image_buffer[4], sizeof(u32));
+    put_pixels(x - w / 2, y - h / 2, reinterpret_cast<const Pixel *>(&pix_image_buffer[8]), w, h);
   }
 
   auto IFramebuffer::fill_pixels(u32 x, u32 y, u32 w, u32 h, const Pixel &p) -> void
