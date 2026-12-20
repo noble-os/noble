@@ -15,13 +15,29 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+import auxid;
+
 #include <loader-base/loader-base.hpp>
+#include <auxid/macros.hpp>
 #include <base/print.hpp>
 
 namespace nos::loader
 {
   auto run() -> efi::EfiResult<>
   {
+    efi::LoadedImageProtocol *loaded_image{};
+    AU_TRY_DISCARD(
+        efi::check(efi::g_bs->handle_protocol(efi::g_ih, &efi::LoadedImageProtocol::GUID, (void **) &loaded_image)));
+
+    if (loaded_image->load_options_size != sizeof(void *))
+      panic("invalid data was passed in load options.");
+    const auto gop = (efi::GraphicsOutputProtocol *) loaded_image->load_options;
+
+    // const auto screen_w = gop->mode->info->horizontal_resolution;
+    // const auto screen_h = gop->mode->info->vertical_resolution;
+    // efi::GraphicsOutputBltPixel red = {0, 100, 255, 0};
+    // gop->blt(gop, &red, efi::EGraphicsOutputBltOperation::BltVideoFill, 0, 0, 0, 0, screen_w, screen_h, 0);
+
     base::print("Hello from Noble Loader 2!");
 
     while (true)

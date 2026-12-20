@@ -78,23 +78,34 @@ namespace nos::loader
     if (!gop)
       panic("failed to find a suitable GOP.");
 
-    AU_TRY_VAR(noble_icon_file, fs::find_file_on_image_volume(u"\\EFI\\NOBLE\\noble-logo-mark.pix"));
-    AU_TRY_VAR(noble_icon_pixels, fs::read_file(noble_icon_file));
-    noble_icon_file->close(noble_icon_file);
+    {
+      AU_TRY_VAR(noble_icon_file, fs::find_file_on_image_volume(u"\\EFI\\NOBLE\\noble-logo-mark.pix"));
+      AU_TRY_VAR(noble_icon_pixels, fs::read_file(noble_icon_file));
+      noble_icon_file->close(noble_icon_file);
 
-    const auto screen_w = gop->mode->info->horizontal_resolution;
-    const auto screen_h = gop->mode->info->vertical_resolution;
+      const auto screen_w = gop->mode->info->horizontal_resolution;
+      const auto screen_h = gop->mode->info->vertical_resolution;
 
-    u32 w{}, h{};
-    memcpy(&w, &noble_icon_pixels[0], sizeof(u32));
-    memcpy(&h, &noble_icon_pixels[4], sizeof(u32));
-    gop->blt(gop, (efi::GraphicsOutputBltPixel *) &noble_icon_pixels[8],
-             efi::EGraphicsOutputBltOperation::BltBufferToVideo, 0, 0, (screen_w - w) / 2, (screen_h - h) / 2, w, h,
-             w * sizeof(efi::GraphicsOutputBltPixel));
+      u32 w{}, h{};
+      memcpy(&w, &noble_icon_pixels[0], sizeof(u32));
+      memcpy(&h, &noble_icon_pixels[4], sizeof(u32));
+      gop->blt(gop, (efi::GraphicsOutputBltPixel *) &noble_icon_pixels[8],
+               efi::EGraphicsOutputBltOperation::BltBufferToVideo, 0, 0, (screen_w - w) / 2, (screen_h - h) / 2, w, h,
+               w * sizeof(efi::GraphicsOutputBltPixel));
+    }
 
-    AU_TRY_VAR(loader_l2_img_file, fs::find_file_on_image_volume(u"\\EFI\\NOBLE\\LOADER.EFI"));
+    efi::Handle l2_handle{};
+    AU_TRY_VAR(path, fs::get_image_device_path(u"\\EFI\\NOBLE\\LOADER.EFI"));
+    AU_TRY_DISCARD(efi::check(efi::g_bs->load_image(false, efi::g_ih, path, nullptr, 0, &l2_handle)));
+    efi::g_bs->free_pool(path);
 
-    loader_l2_img_file->close(loader_l2_img_file);
+    efi::LoadedImageProtocol *l2_loaded_image{};
+    AU_TRY_DISCARD(
+        efi::check(efi::g_bs->handle_protocol(l2_handle, &efi::LoadedImageProtocol::GUID, (void **) &l2_loaded_image)));
+    l2_loaded_image->load_options = gop;
+    l2_loaded_image->load_options_size = sizeof(gop);
+
+    AU_TRY_DISCARD(efi::check(efi::g_bs->start_image(l2_handle, nullptr, nullptr)));
 
     while (true)
     {
