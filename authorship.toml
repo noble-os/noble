@@ -1,0 +1,42 @@
+# Top-level keys first: a key after an [[area]] table belongs to that table.
+engineers = ["*@iasoft.dev"]
+excluded = []
+not_code = ["**/*.md", "docs/**", "LICENSE", ".gitignore", ".gitmodules"]
+key_stats = false
+
+# Areas are the top-level trees. Insight-Map (insight.toml) holds the required levels; this map only shows authorship.
+[[area]]
+name = "base"
+paths = ["base/**"]
+
+[[area]]
+name = "loader"
+paths = ["loader/**"]
+
+[[area]]
+name = "kernel"
+paths = ["kernel/**"]
+
+[[area]]
+name = "hal"
+paths = ["hal/**"]
+
+[[area]]
+name = "cmake"
+paths = ["cmake/**"]
+
+[[area]]
+name = "tools"
+paths = ["tools/**"]
+
+[[area]]
+name = ".github"
+paths = [".github/**"]
+
+[[area]]
+name = "os"
+paths = ["os/**"]
+
+[[area]]
+name = "Root files"
+paths = ["*"]

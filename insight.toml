@@ -58,7 +58,7 @@ enforce = false
 
 [[section]]
 name = "tools"
-paths = ["tools/**"]
+paths = ["tools/**", "authorship.toml"]
 required = 1
 enforce = false
 
