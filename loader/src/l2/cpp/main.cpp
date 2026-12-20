@@ -46,6 +46,8 @@ namespace nos::loader
     fb->put_pix_image_center(fb->get_width() / 2, fb->get_height() / 2 - gap, handoff_data->logo_mark_pix_data);
     fb->put_pix_image_center(fb->get_width() / 2, fb->get_height() / 2 + gap, noble_text_logo_pixels.data());
 
+    efi::g_st->con_out->output_string(efi::g_st->con_out, u"L2 SUCCESS\r\n");
+
     while (true)
     {
     }
