@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # NobleOS - Copyright (C) 2026 IASoft PVT LTD <contact@iasoft.dev>
 
-include(GNUInstallDirs)
-
 add_library(nos-os STATIC)
 add_library(nos::os ALIAS nos-os)
 set_target_properties(nos-os PROPERTIES EXPORT_NAME os)
@@ -19,14 +17,12 @@ target_include_directories(nos-os
 
 target_link_libraries(nos-os
   PRIVATE
-    libauxid-core
     nos::base
 )
 
 install(TARGETS nos-os
   EXPORT nos-os-targets
   ARCHIVE  DESTINATION ${CMAKE_INSTALL_LIBDIR}
-  FILE_SET HEADERS DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
 install(EXPORT nos-os-targets
   NAMESPACE   nos::
@@ -35,7 +31,7 @@ install(EXPORT nos-os-targets
 )
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/nos-os-config.cmake" [=[
 include(CMakeFindDependencyMacro)
-find_dependency(Auxid)
+find_dependency(nos-base)
 include("${CMAKE_CURRENT_LIST_DIR}/nos-os-targets.cmake")
 ]=])
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/nos-os-config.cmake"

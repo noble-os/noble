@@ -19,7 +19,6 @@ target_include_directories(nos-kernel
 
 target_link_libraries(nos-kernel
   PRIVATE
-    Auxid::libauxid-core
     nos::base
 )
 
@@ -36,6 +35,5 @@ target_link_options(nos-kernel PRIVATE
 )
 
 install(TARGETS nos-kernel
-  EXPORT nos-kernel-targets
-  DESTINATION ${INSTALL_DIR}
+  RUNTIME DESTINATION .
 )

@@ -12,10 +12,6 @@ target_sources(nos-loader-base
   PUBLIC
     FILE_SET HEADERS
     BASE_DIRS inc
-    FILES
-      inc/loader-base/fs.hpp
-      inc/loader-base/l2-handoff.hpp
-      inc/loader-base/loader-base.hpp
 )
 
 target_include_directories(nos-loader-base

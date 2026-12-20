@@ -12,25 +12,18 @@ target_sources(nos-loader-l2
     cpp/main.cpp
 )
 
-target_include_directories(nos-loader-l2
-  PRIVATE
-    hpp
-)
-
 target_link_libraries(nos-loader-l2
   PRIVATE
     Auxid::libauxid-core
     nos::base
-    nos::loader::efi
     nos::loader::base
 )
 
 target_link_options(nos-loader-l2 PRIVATE
-  LINKER:-entry:efi_main
-  LINKER:-subsystem:efi_application
+  LINKER:/entry:efi_main
+  LINKER:/subsystem:efi_application
 )
 
 install(TARGETS nos-loader-l2
-  EXPORT nos-loader-l2-targets
-  DESTINATION ${INSTALL_DIR}
+  RUNTIME DESTINATION .
 )

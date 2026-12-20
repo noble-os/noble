@@ -1,9 +1,14 @@
-# Each sub-build (base, kernel, loader, os) is its own CMake project with its own
+# Each sub-build (base, hal, kernel, loader, os) is its own CMake project with its own
 # compile_commands.json under out/<arch>/<sub>/; point clangd at the matching one.
 If:
   PathMatch: base/.*
 CompileFlags:
   CompilationDatabase: out/current/base
+---
+If:
+  PathMatch: hal/.*
+CompileFlags:
+  CompilationDatabase: out/current/hal
 ---
 If:
   PathMatch: kernel/.*

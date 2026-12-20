@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # NobleOS - Copyright (C) 2026 IASoft PVT LTD <contact@iasoft.dev>
 
-include(GNUInstallDirs)
-
 add_library(nos-base STATIC)
 add_library(nos::base ALIAS nos-base)
 set_target_properties(nos-base PROPERTIES EXPORT_NAME base)
