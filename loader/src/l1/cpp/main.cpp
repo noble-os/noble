@@ -18,6 +18,7 @@
 import auxid;
 
 #include <loader-base/loader-base.hpp>
+#include <loader-base/l2-handoff.hpp>
 #include <loader-base/fs.hpp>
 #include <auxid/macros.hpp>
 #include <base/print.hpp>
@@ -28,7 +29,7 @@ namespace nos::loader
   struct Framebuffer
   {
     efi::GraphicsOutputProtocol *gop{};
-    base::IFramebuffer *fb{};
+    nos::base::IFramebuffer *fb{};
   };
 
   auto find_linear_fb_gop() -> efi::GraphicsOutputProtocol *
@@ -91,8 +92,8 @@ namespace nos::loader
     const auto stride = info->pixels_per_scan_line;
 
     if (info->pixel_format == efi::EGraphicsPixelFormat::PixelRedGreenBlueReserved8BitPerColor)
-      return {gop, base::IFramebuffer::create_rgbx(memory, width, height, stride)};
-    return {gop, base::IFramebuffer::create_bgrx(memory, width, height, stride)};
+      return {gop, nos::base::IFramebuffer::create_rgbx(memory, width, height, stride)};
+    return {gop, nos::base::IFramebuffer::create_bgrx(memory, width, height, stride)};
   }
 
   auto run() -> efi::EfiResult<>
@@ -101,21 +102,17 @@ namespace nos::loader
     if (!gop)
       panic("failed to find a suitable GOP.");
 
-    {
-      AU_TRY_VAR(noble_icon_file, fs::find_file_on_image_volume(u"\\EFI\\NOBLE\\noble-logo-mark.pix"));
-      AU_TRY_VAR(noble_icon_pixels, fs::read_file(noble_icon_file));
-      noble_icon_file->close(noble_icon_file);
+    AU_TRY_VAR(noble_icon_file, fs::find_file_on_image_volume(u"\\EFI\\NOBLE\\noble-logo-mark.pix"));
+    AU_TRY_VAR(noble_icon_pixels, fs::read_file(noble_icon_file));
+    noble_icon_file->close(noble_icon_file);
 
-      fb->clear();
-      fb->put_pix_image(0, 0, noble_icon_pixels.data());
+    fb->clear();
+    fb->put_pix_image_center(fb->get_width() / 2, fb->get_height() / 2, noble_icon_pixels.data());
 
-      // u32 w{}, h{};
-      // memcpy(&w, &noble_icon_pixels[0], sizeof(u32));
-      // memcpy(&h, &noble_icon_pixels[4], sizeof(u32));
-      // gop->blt(gop, (efi::GraphicsOutputBltPixel *) &noble_icon_pixels[8],
-      //          efi::EGraphicsOutputBltOperation::BltBufferToVideo, 0, 0, (screen_w - w) / 2, (screen_h - h) / 2, w,
-      //          h, w * sizeof(efi::GraphicsOutputBltPixel));
-    }
+    base::L2HandoffData handoff_data{
+        .fb = fb,
+        .logo_mark_pix_data = noble_icon_pixels.data(),
+    };
 
     efi::Handle l2_handle{};
     AU_TRY_VAR(path, fs::get_image_device_path(u"\\EFI\\NOBLE\\LOADER.EFI"));
@@ -125,8 +122,8 @@ namespace nos::loader
     efi::LoadedImageProtocol *l2_loaded_image{};
     AU_TRY_DISCARD(
         efi::check(efi::g_bs->handle_protocol(l2_handle, &efi::LoadedImageProtocol::GUID, (void **) &l2_loaded_image)));
-    l2_loaded_image->load_options = gop;
-    l2_loaded_image->load_options_size = sizeof(gop);
+    l2_loaded_image->load_options = &handoff_data;
+    l2_loaded_image->load_options_size = sizeof(handoff_data);
 
     AU_TRY_DISCARD(efi::check(efi::g_bs->start_image(l2_handle, nullptr, nullptr)));
 

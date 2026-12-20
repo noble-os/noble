@@ -18,6 +18,7 @@
 import auxid;
 
 #include <loader-base/loader-base.hpp>
+#include <loader-base/l2-handoff.hpp>
 #include <auxid/macros.hpp>
 #include <base/print.hpp>
 
@@ -29,16 +30,13 @@ namespace nos::loader
     AU_TRY_DISCARD(
         efi::check(efi::g_bs->handle_protocol(efi::g_ih, &efi::LoadedImageProtocol::GUID, (void **) &loaded_image)));
 
-    if (loaded_image->load_options_size != sizeof(void *))
+    if (loaded_image->load_options_size != sizeof(base::L2HandoffData))
       panic("invalid data was passed in load options.");
-    const auto gop = (efi::GraphicsOutputProtocol *) loaded_image->load_options;
+    const auto handoff_data = (base::L2HandoffData *) loaded_image->load_options;
 
-    // const auto screen_w = gop->mode->info->horizontal_resolution;
-    // const auto screen_h = gop->mode->info->vertical_resolution;
-    // efi::GraphicsOutputBltPixel red = {0, 100, 255, 0};
-    // gop->blt(gop, &red, efi::EGraphicsOutputBltOperation::BltVideoFill, 0, 0, 0, 0, screen_w, screen_h, 0);
+    handoff_data->fb->fill_pixels(0, 0, 100, 100, 0, 100, 0);
 
-    base::print("Hello from Noble Loader 2!");
+    nos::base::print("Hello from Noble Loader 2!");
 
     while (true)
     {

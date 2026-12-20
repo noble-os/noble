@@ -14,6 +14,7 @@ target_sources(nos-loader-base
     BASE_DIRS inc
     FILES
       inc/loader-base/fs.hpp
+      inc/loader-base/l2-handoff.hpp
       inc/loader-base/loader-base.hpp
 )
 
