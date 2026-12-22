@@ -17,41 +17,43 @@ else()
   message(FATAL_ERROR "Loader supports amd64 and arm64, not ${CMAKE_SYSTEM_PROCESSOR}")
 endif()
 
-add_executable(nos-loader-l1)
-set_target_properties(nos-loader-l1 PROPERTIES
+add_executable(nos-loader)
+set_target_properties(nos-loader PROPERTIES
   OUTPUT_NAME "${LOADER_EFI_NAME}"
   SUFFIX ".EFI"
 )
 
-target_sources(nos-loader-l1
+target_sources(nos-loader
   PRIVATE
     cpp/main.cpp
     cpp/cpu-check.cpp
+    cpp/fs.cpp
+    cpp/platform.cpp
 )
 
-target_include_directories(nos-loader-l1
+target_include_directories(nos-loader
   PRIVATE
     hpp
 )
 
-target_compile_definitions(nos-loader-l1
+target_compile_definitions(nos-loader
   PRIVATE
     LOADER_ARCH_ARM64=${LOADER_ARCH_ARM64}
     LOADER_ARCH_AMD64=${LOADER_ARCH_AMD64}
 )
 
-target_link_libraries(nos-loader-l1
+target_link_libraries(nos-loader
   PRIVATE
     Auxid::libauxid-core
     nos::base
-    nos::loader::base
+    nos::loader::efi
 )
 
-target_link_options(nos-loader-l1 PRIVATE
+target_link_options(nos-loader PRIVATE
   LINKER:/entry:efi_main
   LINKER:/subsystem:efi_application
 )
 
-install(TARGETS nos-loader-l1
+install(TARGETS nos-loader
   RUNTIME DESTINATION .
 )

@@ -17,9 +17,8 @@
 
 import auxid;
 
-#include <loader-base/loader-base.hpp>
-#include <loader-base/l2-handoff.hpp>
-#include <loader-base/fs.hpp>
+#include <l2-handoff.hpp>
+#include <fs.hpp>
 #include <auxid/macros.hpp>
 #include <base/print.hpp>
 #include <base/framebuffer.hpp>
@@ -124,18 +123,19 @@ namespace nos::loader
         .logo_mark_pix_data = noble_icon_pixels.data(),
     };
 
-    efi::Handle l2_handle{};
-    AU_TRY_VAR(path, fs::get_image_device_path(u"\\EFI\\NOBLE\\LOADER.EFI"));
-    AU_TRY_DISCARD(efi::check(efi::g_bs->load_image(false, efi::g_ih, path, nullptr, 0, &l2_handle)));
-    efi::g_bs->free_pool(path);
-
-    efi::LoadedImageProtocol *l2_loaded_image{};
-    AU_TRY_DISCARD(
-        efi::check(efi::g_bs->handle_protocol(l2_handle, &efi::LoadedImageProtocol::GUID, (void **) &l2_loaded_image)));
-    l2_loaded_image->load_options = &handoff_data;
-    l2_loaded_image->load_options_size = sizeof(handoff_data);
-
-    AU_TRY_DISCARD(efi::check(efi::g_bs->start_image(l2_handle, nullptr, nullptr)));
+    // efi::Handle l2_handle{};
+    // AU_TRY_VAR(path, fs::get_image_device_path(u"\\EFI\\NOBLE\\LOADER.EFI"));
+    // AU_TRY_DISCARD(efi::check(efi::g_bs->load_image(false, efi::g_ih, path, nullptr, 0, &l2_handle)));
+    // efi::g_bs->free_pool(path);
+    //
+    // efi::LoadedImageProtocol *l2_loaded_image{};
+    // AU_TRY_DISCARD(
+    //    efi::check(efi::g_bs->handle_protocol(l2_handle, &efi::LoadedImageProtocol::GUID, (void **)
+    //    &l2_loaded_image)));
+    // l2_loaded_image->load_options = &handoff_data;
+    // l2_loaded_image->load_options_size = sizeof(handoff_data);
+    //
+    // AU_TRY_DISCARD(efi::check(efi::g_bs->start_image(l2_handle, nullptr, nullptr)));
 
     while (true)
     {
@@ -144,3 +144,22 @@ namespace nos::loader
     return {};
   }
 } // namespace nos::loader
+
+#include <platform.hpp>
+
+extern "C"
+{
+  using namespace nos::loader;
+
+  // MSVC-ABI targets ref this
+  int _fltused = 0; // NOLINT(readability-identifier-naming)
+
+  auto EFIAPI efi_main(efi::Handle image_handle, efi::SystemTable *system_table) -> efi::EStatus
+  {
+    efi::initialize(image_handle, system_table);
+    platform::install();
+
+    auto result = run();
+    return result.is_ok() ? efi::EStatus::Success : result.unwrap_err();
+  }
+}
