@@ -15,9 +15,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-#include <kernel.hpp>
+#include <xt.hpp>
 
-extern "C" void nos_kernel_main()
+extern "C" void xt_kernel_main()
 {
-
 }

@@ -17,7 +17,6 @@
 
 import auxid;
 
-#include <l2-handoff.hpp>
 #include <fs.hpp>
 #include <auxid/macros.hpp>
 #include <base/print.hpp>
@@ -96,6 +95,15 @@ namespace nos::loader
     return {gop, nos::base::IFramebuffer::create_bgrx(memory, width, height, stride)};
   }
 
+  auto start_xt_loader() -> efi::EfiResult<>
+  {
+    AU_TRY_VAR(xt_loader_file, fs::find_file_on_image_volume(u"\\EFI\\NOBLE\\xtloader"));
+    AU_TRY_VAR(xt_loader_data, fs::read_file(xt_loader_file));
+    xt_loader_file->close(xt_loader_file);
+
+    return {};
+  }
+
   auto run() -> efi::EfiResult<>
   {
     efi::g_st->con_out->clear_screen(efi::g_st->con_out);
@@ -116,26 +124,6 @@ namespace nos::loader
 
     fb->clear();
     fb->put_pix_image_center(fb->get_width() / 2, fb->get_height() / 2, noble_icon_pixels.data());
-
-    base::L2HandoffData handoff_data{
-        .gop = gop,
-        .fb = fb,
-        .logo_mark_pix_data = noble_icon_pixels.data(),
-    };
-
-    // efi::Handle l2_handle{};
-    // AU_TRY_VAR(path, fs::get_image_device_path(u"\\EFI\\NOBLE\\LOADER.EFI"));
-    // AU_TRY_DISCARD(efi::check(efi::g_bs->load_image(false, efi::g_ih, path, nullptr, 0, &l2_handle)));
-    // efi::g_bs->free_pool(path);
-    //
-    // efi::LoadedImageProtocol *l2_loaded_image{};
-    // AU_TRY_DISCARD(
-    //    efi::check(efi::g_bs->handle_protocol(l2_handle, &efi::LoadedImageProtocol::GUID, (void **)
-    //    &l2_loaded_image)));
-    // l2_loaded_image->load_options = &handoff_data;
-    // l2_loaded_image->load_options_size = sizeof(handoff_data);
-    //
-    // AU_TRY_DISCARD(efi::check(efi::g_bs->start_image(l2_handle, nullptr, nullptr)));
 
     while (true)
     {

@@ -15,21 +15,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-#pragma once
-
-import auxid;
-
-#include <efi/efi.hpp>
-#include <base/framebuffer.hpp>
-
-namespace nos::loader::base
+extern "C" void xt_loader_main()
 {
-  using namespace au;
-
-  struct L2HandoffData
-  {
-    efi::GraphicsOutputProtocol *gop{};
-    nos::base::IFramebuffer *fb{};
-    u8 *logo_mark_pix_data{};
-  };
-} // namespace nos::loader::base
+}
