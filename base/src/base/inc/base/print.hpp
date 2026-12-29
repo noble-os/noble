@@ -19,6 +19,8 @@
 
 import auxid;
 
+#include <auxid/validator.hpp>
+
 #include <utility>
 
 namespace nos::base
@@ -26,9 +28,8 @@ namespace nos::base
   using namespace au;
 
   auto write(StringView text) noexcept -> void;
-  auto write(const char *text, size_t length) noexcept -> void;
 
-  auto write_cstr(const char *text) noexcept -> void;
+  auto write_cstr(AU_NULL_TERMINATED const char *text) noexcept -> void;
   auto write_u64(u64 value) noexcept -> void;
 
   template<typename... Args> auto print(au::StringView fmt, Args &&...args) -> void
@@ -40,13 +41,13 @@ namespace nos::base
     else
     {
       const auto text = au::String::format(fmt, std::forward<Args>(args)...);
-      write(text.data(), text.size());
+      write(text);
     }
   }
 
   template<typename... Args> auto println(au::StringView fmt, Args &&...args) -> void
   {
     print(fmt, std::forward<Args>(args)...);
-    write("\n", 1);
+    write("\n");
   }
 } // namespace nos::base

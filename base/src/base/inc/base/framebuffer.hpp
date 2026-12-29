@@ -19,13 +19,18 @@
 
 import auxid;
 
-#include <string.h>
+#include <auxid/bytes.hpp>
+#include <auxid/macros.hpp>
+
+#include <memory>
+#include <span>
 
 namespace nos::base
 {
   using namespace au;
 
-  class IFramebuffer
+  // Draws into pixels that the firmware or a driver keeps mapped, which it borrows.
+  class AU_LIFETIME(memory) IFramebuffer
   {
 public:
     struct Pixel
@@ -39,8 +44,11 @@ public:
     static_assert(sizeof(Pixel) == sizeof(u32));
 
 public:
-    static inline auto create_rgbx(void *memory, u32 width, u32 height, u32 stride) -> IFramebuffer *;
-    static inline auto create_bgrx(void *memory, u32 width, u32 height, u32 stride) -> IFramebuffer *;
+    // `memory` has `stride` pixels for each row. What is outside of it is not drawn.
+    static inline auto create_rgbx(std::span<u32> AU_IN(memory) memory, u32 width, u32 height, u32 stride)
+        -> std::unique_ptr<IFramebuffer AU_IN(memory)>;
+    static inline auto create_bgrx(std::span<u32> AU_IN(memory) memory, u32 width, u32 height, u32 stride)
+        -> std::unique_ptr<IFramebuffer AU_IN(memory)>;
 
     virtual ~IFramebuffer() = default;
 
@@ -49,12 +57,14 @@ public:
 
     inline auto put_pixel(u32 x, u32 y, const Pixel &p) -> void;
     inline auto fill_pixels(u32 x, u32 y, u32 w, u32 h, const Pixel &p) -> void;
-    inline auto put_pix_image_topleft(u32 x, u32 y, const u8 *pix_image_buffer) -> void;
-    inline auto put_pix_image_center(u32 x, u32 y, const u8 *pix_image_buffer) -> void;
+    // A .pix image is its width, its height, and four bytes for each pixel. One that is too short is not drawn.
+    inline auto put_pix_image_topleft(u32 x, u32 y, std::span<const u8> pix_image) -> void;
+    inline auto put_pix_image_center(u32 x, u32 y, std::span<const u8> pix_image) -> void;
 
     virtual auto put_pixel(u32 x, u32 y, u8 b, u8 g, u8 r) -> void = 0;
     virtual auto fill_pixels(u32 x, u32 y, u32 w, u32 h, u8 b, u8 g, u8 r) -> void = 0;
-    virtual auto put_pixels(u32 x, u32 y, const Pixel *pixels, u32 w, u32 h) -> void = 0;
+    // `pixels` has `w` pixels for each of the `h` rows.
+    virtual auto put_pixels(u32 x, u32 y, std::span<const Pixel> pixels, u32 w, u32 h) -> void = 0;
 
     [[nodiscard]] inline auto get_width() const -> u32
     {
@@ -67,9 +77,16 @@ public:
     }
 
 protected:
-    IFramebuffer(void *memory, u32 width, u32 height, u32 stride)
-        : m_memory(static_cast<u32 *>(memory)), m_width(width), m_height(height), m_stride(stride)
+    IFramebuffer(std::span<u32> AU_IN(memory) memory, u32 width, u32 height, u32 stride)
+        : m_memory(memory), m_width(width), m_height(height), m_stride(stride)
     {
+    }
+
+    [[nodiscard]] static inline auto as_pixels(std::span<const u8> bytes) -> std::span<const Pixel>
+    {
+      static_assert(sizeof(Pixel) == 4 && alignof(Pixel) == 1);
+      // SAFETY: a Pixel is four bytes without alignment, each byte has a meaning, and only whole pixels are counted.
+      AU_UNSAFE return {reinterpret_cast<const Pixel *>(bytes.data()), bytes.size() / sizeof(Pixel)};
     }
 
     [[nodiscard]] inline auto contains(u32 x, u32 y) const -> bool
@@ -88,12 +105,16 @@ protected:
       return true;
     }
 
-    [[nodiscard]] inline auto row(u32 x, u32 y) const -> u32 *
+    // `count` pixels from (x, y) on. Empty if they are not all in the memory.
+    [[nodiscard]] inline auto row(u32 x, u32 y, u32 count) -> std::span<u32>
     {
-      return &m_memory[static_cast<usize>(y) * m_stride + x];
+      const usize at = static_cast<usize>(y) * m_stride + x;
+      if (!bytes::fits(m_memory.size(), at, count))
+        return {};
+      return m_memory.subspan(at, count);
     }
 
-    u32 *const m_memory;
+    std::span<u32> AU_IN(memory) m_memory;
     const u32 m_width;
     const u32 m_height;
     const u32 m_stride;
@@ -102,21 +123,19 @@ protected:
 
 namespace nos::base
 {
-  class FramebufferRGBX : public IFramebuffer
+  class AU_LIFETIME(memory) FramebufferRGBX final : public IFramebuffer
   {
-    FramebufferRGBX(void *memory, u32 width, u32 height, u32 stride) : IFramebuffer(memory, width, height, stride)
-    {
-      m_scratch_row.resize(width);
-    }
-
-    friend class IFramebuffer;
-
     static constexpr auto pack(u8 b, u8 g, u8 r) -> u32
     {
       return (static_cast<u32>(b) << 16) | (static_cast<u32>(g) << 8) | (static_cast<u32>(r) << 0);
     }
 
 public:
+    FramebufferRGBX(std::span<u32> AU_IN(memory) memory, u32 width, u32 height, u32 stride)
+        : IFramebuffer(memory, width, height, stride)
+    {
+    }
+
     using IFramebuffer::fill_pixels;
     using IFramebuffer::put_pixel;
 
@@ -124,7 +143,8 @@ public:
     {
       if (!contains(x, y))
         return;
-      *row(x, y) = pack(b, g, r);
+      for (u32 &pixel : row(x, y, 1))
+        pixel = pack(b, g, r);
     }
 
     auto fill_pixels(u32 x, u32 y, u32 w, u32 h, u8 b, u8 g, u8 r) -> void override
@@ -133,46 +153,45 @@ public:
         return;
       const auto p = pack(b, g, r);
       for (u32 dy = 0; dy < h; dy++)
-      {
-        auto *const dst = row(x, y + dy);
-        for (u32 dx = 0; dx < w; dx++)
-          dst[dx] = p;
-      }
+        for (u32 &pixel : row(x, y + dy, w))
+          pixel = p;
     }
 
-    auto put_pixels(u32 x, u32 y, const Pixel *pixels, u32 w, u32 h) -> void override
+    auto put_pixels(u32 x, u32 y, std::span<const Pixel> pixels, u32 w, u32 h) -> void override
     {
       const auto src_stride = w;
-      if (!pixels || !clip(x, y, w, h))
+      if (!clip(x, y, w, h))
         return;
 
       for (u32 dy = 0; dy < h; dy++)
       {
-        const auto *const src = &pixels[static_cast<usize>(dy) * src_stride];
-        for (u32 dx = 0; dx < w; dx++)
-          m_scratch_row[dx] = pack(src[dx].b, src[dx].g, src[dx].r);
-        memcpy(row(x, y + dy), m_scratch_row.data(), w * sizeof(u32));
+        const usize at = static_cast<usize>(dy) * src_stride;
+        if (!bytes::fits(pixels.size(), at, w))
+          return;
+        const auto src = pixels.subspan(at, w);
+        usize dx = 0;
+        for (u32 &pixel : row(x, y + dy, w))
+        {
+          pixel = pack(src[dx].b, src[dx].g, src[dx].r);
+          ++dx;
+        }
       }
     }
-
-private:
-    Vec<u32> m_scratch_row{};
   };
 
-  class FramebufferBGRX : public IFramebuffer
+  class AU_LIFETIME(memory) FramebufferBGRX final : public IFramebuffer
   {
-    FramebufferBGRX(void *memory, u32 width, u32 height, u32 stride) : IFramebuffer(memory, width, height, stride)
-    {
-    }
-
-    friend class IFramebuffer;
-
     static constexpr auto pack(u8 b, u8 g, u8 r) -> u32
     {
       return (static_cast<u32>(r) << 16) | (static_cast<u32>(g) << 8) | (static_cast<u32>(b) << 0);
     }
 
 public:
+    FramebufferBGRX(std::span<u32> AU_IN(memory) memory, u32 width, u32 height, u32 stride)
+        : IFramebuffer(memory, width, height, stride)
+    {
+    }
+
     using IFramebuffer::fill_pixels;
     using IFramebuffer::put_pixel;
 
@@ -180,7 +199,8 @@ public:
     {
       if (!contains(x, y))
         return;
-      *row(x, y) = pack(b, g, r);
+      for (u32 &pixel : row(x, y, 1))
+        pixel = pack(b, g, r);
     }
 
     auto fill_pixels(u32 x, u32 y, u32 w, u32 h, u8 b, u8 g, u8 r) -> void override
@@ -189,32 +209,44 @@ public:
         return;
       const auto p = pack(b, g, r);
       for (u32 dy = 0; dy < h; dy++)
-      {
-        auto *const dst = row(x, y + dy);
-        for (u32 dx = 0; dx < w; dx++)
-          dst[dx] = p;
-      }
+        for (u32 &pixel : row(x, y + dy, w))
+          pixel = p;
     }
 
-    auto put_pixels(u32 x, u32 y, const Pixel *pixels, u32 w, u32 h) -> void override
+    auto put_pixels(u32 x, u32 y, std::span<const Pixel> pixels, u32 w, u32 h) -> void override
     {
       const auto src_stride = w;
-      if (!pixels || !clip(x, y, w, h))
+      if (!clip(x, y, w, h))
         return;
 
       for (u32 dy = 0; dy < h; dy++)
-        memcpy(row(x, y + dy), &pixels[static_cast<usize>(dy) * src_stride], w * sizeof(Pixel));
+      {
+        const usize at = static_cast<usize>(dy) * src_stride;
+        if (!bytes::fits(pixels.size(), at, w))
+          return;
+        const auto src = pixels.subspan(at, w);
+        usize dx = 0;
+        for (u32 &pixel : row(x, y + dy, w))
+        {
+          pixel = pack(src[dx].b, src[dx].g, src[dx].r) | (static_cast<u32>(src[dx].reserved) << 24);
+          ++dx;
+        }
+      }
     }
   };
 
-  auto IFramebuffer::create_rgbx(void *memory, u32 width, u32 height, u32 stride) -> IFramebuffer *
+  auto IFramebuffer::create_rgbx(std::span<u32> AU_IN(memory) memory, u32 width, u32 height, u32 stride)
+      -> std::unique_ptr<IFramebuffer AU_IN(memory)>
   {
-    return new FramebufferRGBX(memory, width, height, stride);
+    // SAFETY: the new object only borrows `memory`, as the result says.
+    AU_UNSAFE return std::make_unique<FramebufferRGBX>(memory, width, height, stride);
   }
 
-  auto IFramebuffer::create_bgrx(void *memory, u32 width, u32 height, u32 stride) -> IFramebuffer *
+  auto IFramebuffer::create_bgrx(std::span<u32> AU_IN(memory) memory, u32 width, u32 height, u32 stride)
+      -> std::unique_ptr<IFramebuffer AU_IN(memory)>
   {
-    return new FramebufferBGRX(memory, width, height, stride);
+    // SAFETY: the new object only borrows `memory`, as the result says.
+    AU_UNSAFE return std::make_unique<FramebufferBGRX>(memory, width, height, stride);
   }
 
   auto IFramebuffer::clear() -> void
@@ -227,24 +259,20 @@ public:
     put_pixel(x, y, p.b, p.g, p.r);
   }
 
-  auto IFramebuffer::put_pix_image_topleft(u32 x, u32 y, const u8 *pix_image_buffer) -> void
+  auto IFramebuffer::put_pix_image_topleft(u32 x, u32 y, std::span<const u8> pix_image) -> void
   {
-    if (!pix_image_buffer)
-      return;
-    u32 w{}, h{};
-    memcpy(&w, &pix_image_buffer[0], sizeof(u32));
-    memcpy(&h, &pix_image_buffer[4], sizeof(u32));
-    put_pixels(x, y, reinterpret_cast<const Pixel *>(&pix_image_buffer[8]), w, h);
+    const auto w = bytes::try_load_le<u32>(pix_image, 0);
+    const auto h = bytes::try_load_le<u32>(pix_image, 4);
+    if (w && h)
+      put_pixels(x, y, as_pixels(pix_image.subspan(8)), *w, *h);
   }
 
-  auto IFramebuffer::put_pix_image_center(u32 x, u32 y, const u8 *pix_image_buffer) -> void
+  auto IFramebuffer::put_pix_image_center(u32 x, u32 y, std::span<const u8> pix_image) -> void
   {
-    if (!pix_image_buffer)
-      return;
-    u32 w{}, h{};
-    memcpy(&w, &pix_image_buffer[0], sizeof(u32));
-    memcpy(&h, &pix_image_buffer[4], sizeof(u32));
-    put_pixels(x - w / 2, y - h / 2, reinterpret_cast<const Pixel *>(&pix_image_buffer[8]), w, h);
+    const auto w = bytes::try_load_le<u32>(pix_image, 0);
+    const auto h = bytes::try_load_le<u32>(pix_image, 4);
+    if (w && h)
+      put_pixels(x - *w / 2, y - *h / 2, as_pixels(pix_image.subspan(8)), *w, *h);
   }
 
   auto IFramebuffer::fill_pixels(u32 x, u32 y, u32 w, u32 h, const Pixel &p) -> void

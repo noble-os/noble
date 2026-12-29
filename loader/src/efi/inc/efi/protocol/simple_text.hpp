@@ -52,7 +52,8 @@ namespace nos::loader::efi
     Char16 unicode_char;
   };
 
-  struct SimpleTextInputProtocol
+  struct AU_TRUSTED("laid out by the UEFI specification. The firmware owns what the pointers lead to")
+      SimpleTextInputProtocol
   {
     static constexpr Guid GUID = "387477c1-69c7-11d2-8e39-00a0c969723b"_guid;
 
@@ -97,7 +98,8 @@ namespace nos::loader::efi
     return static_cast<Size>(foreground) | (static_cast<Size>(background) << 4);
   }
 
-  struct SimpleTextOutputProtocol
+  struct AU_TRUSTED("laid out by the UEFI specification. The firmware owns what the pointers lead to")
+      SimpleTextOutputProtocol
   {
     static constexpr Guid GUID = "387477c2-69c7-11d2-8e39-00a0c969723b"_guid;
 

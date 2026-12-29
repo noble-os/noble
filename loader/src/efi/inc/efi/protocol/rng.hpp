@@ -22,7 +22,7 @@
 namespace nos::loader::efi
 {
 
-  struct RngProtocol
+  struct AU_TRUSTED("laid out by the UEFI specification. The firmware owns what the pointers lead to") RngProtocol
   {
     static constexpr Guid GUID = "3152bca5-eade-433d-862e-c01cdc291f44"_guid;
 

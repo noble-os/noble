@@ -29,11 +29,20 @@
 
 namespace nos::loader::efi
 {
-  extern Handle g_ih;
-  extern SystemTable *g_st;
-  extern BootServices *g_bs;
-  extern RuntimeServices *g_rs;
+  // Only trusted code may use these. Everything else calls the firmware through functions that check what comes back.
 
+  // SAFETY: only initialize() sets it, and the loader runs on one processor.
+  AU_UNSAFE extern Handle g_ih;
+  // SAFETY: only initialize() sets it, and the loader runs on one processor.
+  AU_UNSAFE extern SystemTable *g_st;
+  // SAFETY: only initialize() and exit_boot_services() set it, and the loader runs on one processor.
+  AU_UNSAFE extern BootServices *g_bs;
+  // SAFETY: only initialize() sets it, and the loader runs on one processor.
+  AU_UNSAFE extern RuntimeServices *g_rs;
+
+  AU_NEEDS_TRUSTED("both come from the firmware, which called the entry point with them")
   auto initialize(Handle ih, SystemTable *st) -> void;
+
+  AU_NEEDS_TRUSTED("nobody uses anything of the boot services afterwards, such as a file or their memory")
   auto exit_boot_services(Size map_key) -> void;
 } // namespace nos::loader::efi

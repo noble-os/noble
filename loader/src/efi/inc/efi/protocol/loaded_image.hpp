@@ -22,7 +22,8 @@
 namespace nos::loader::efi
 {
 
-  struct LoadedImageProtocol
+  struct AU_TRUSTED("laid out by the UEFI specification. The firmware owns what the pointers lead to")
+      LoadedImageProtocol
   {
     static constexpr Guid GUID = "5b1b31a1-9562-11d2-8e3f-00a0c969723b"_guid;
 

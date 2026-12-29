@@ -39,7 +39,7 @@ namespace nos::loader::efi
 
   inline constexpr u64 FILE_POSITION_END = ~0ULL;
 
-  struct FileIoToken
+  struct AU_TRUSTED("laid out by the UEFI specification. The firmware owns what the pointers lead to") FileIoToken
   {
     Event event;
     EStatus status;
@@ -47,7 +47,7 @@ namespace nos::loader::efi
     void *buffer;
   };
 
-  struct FileProtocol
+  struct AU_TRUSTED("laid out by the UEFI specification. The firmware owns what the pointers lead to") FileProtocol
   {
     u64 revision;
     EStatus(EFIAPI *open)(FileProtocol *self, FileProtocol **new_handle, const Char16 *file_name, u64 open_mode,
@@ -69,7 +69,8 @@ namespace nos::loader::efi
     EStatus(EFIAPI *flush_ex)(FileProtocol *self, FileIoToken *token);
   };
 
-  struct SimpleFileSystemProtocol
+  struct AU_TRUSTED("laid out by the UEFI specification. The firmware owns what the pointers lead to")
+      SimpleFileSystemProtocol
   {
     static constexpr Guid GUID = "964e5b22-6459-11d2-8e39-00a0c969723b"_guid;
     static constexpr u64 REVISION = 0x00010000;
@@ -81,6 +82,7 @@ namespace nos::loader::efi
   struct FileInfo
   {
     static constexpr Guid GUID = "09576e92-6d3f-11d2-8e39-00a0c969723b"_guid;
+    static constexpr usize FILE_SIZE_OFFSET = 8; // Of file_size.
 
     u64 size;
     u64 file_size;
@@ -89,7 +91,7 @@ namespace nos::loader::efi
     Time last_access_time;
     Time modification_time;
     u64 attribute;
-    Char16 file_name[];
+    // The name follows, null-terminated.
   };
 
   struct FileSystemInfo
@@ -101,7 +103,7 @@ namespace nos::loader::efi
     u64 volume_size;
     u64 free_space;
     u32 block_size;
-    Char16 volume_label[];
+    // The label follows, null-terminated.
   };
 
 } // namespace nos::loader::efi

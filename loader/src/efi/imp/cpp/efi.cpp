@@ -17,27 +17,41 @@
 
 #include <efi/efi.hpp>
 
+#include <auxid/macros.hpp>
+
 namespace nos::loader::efi
 {
-  Handle g_ih{};
-  SystemTable *g_st{};
-  BootServices *g_bs{};
-  RuntimeServices *g_rs{};
+  // SAFETY: only initialize() sets it, and the loader runs on one processor.
+  AU_UNSAFE Handle g_ih{};
+  // SAFETY: only initialize() sets it, and the loader runs on one processor.
+  AU_UNSAFE SystemTable *g_st{};
+  // SAFETY: only initialize() and exit_boot_services() set it, and the loader runs on one processor.
+  AU_UNSAFE BootServices *g_bs{};
+  // SAFETY: only initialize() sets it, and the loader runs on one processor.
+  AU_UNSAFE RuntimeServices *g_rs{};
 
   auto initialize(Handle ih, SystemTable *st) -> void
   {
-    g_ih = ih;
-    g_st = st;
-    g_bs = st->boot_services;
-    g_rs = st->runtime_services;
+    // SAFETY: the caller promises that st is the system table, whose services are there from the start.
+    AU_UNSAFE
+    {
+      g_ih = ih;
+      g_st = st;
+      g_bs = st->boot_services;
+      g_rs = st->runtime_services;
+    }
   }
 
   auto exit_boot_services(Size map_key) -> void
   {
-    if (!g_bs)
-      return;
+    // SAFETY: g_bs is null once they are gone. The caller promises that nobody needs them any more.
+    AU_UNSAFE
+    {
+      if (!g_bs)
+        return;
 
-    g_st->boot_services->exit_boot_services(g_ih, map_key);
-    g_bs = nullptr;
+      g_st->boot_services->exit_boot_services(g_ih, map_key);
+      g_bs = nullptr;
+    }
   }
 } // namespace nos::loader::efi

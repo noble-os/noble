@@ -30,10 +30,12 @@ set(NOBLE_C_INCLUDES
 set(NOBLE_FREESTANDING_INCLUDES
   "-nostdinc++ -isystem ${CMAKE_CURRENT_LIST_DIR}/../../base/src/libcxx/inc/libcxx -isystem ${_noble_llvm_bin}/../include/c++/v1 ${NOBLE_C_INCLUDES}")
 
+# A wrong index or an empty optional stops with a trap instruction. Strict C++ relies on it.
+set(NOBLE_CXX_CHECKS "-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST")
 set(NOBLE_SEH_FLAGS "-fasync-exceptions")
 set(NOBLE_ABI_FLAGS "-ffreestanding -fshort-wchar -mno-red-zone -mno-stack-arg-probe -fno-stack-protector -funwind-tables -fms-extensions -gdwarf")
 set(CMAKE_C_FLAGS_INIT   "${NOBLE_ABI_FLAGS} ${NOBLE_C_INCLUDES}")
-set(CMAKE_CXX_FLAGS_INIT "${NOBLE_ABI_FLAGS} ${NOBLE_FREESTANDING_INCLUDES} -fno-exceptions -fno-rtti")
+set(CMAKE_CXX_FLAGS_INIT "${NOBLE_ABI_FLAGS} ${NOBLE_FREESTANDING_INCLUDES} ${NOBLE_CXX_CHECKS} -fno-exceptions -fno-rtti")
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 set(CMAKE_EXE_LINKER_FLAGS_INIT "-fuse-ld=lld-link -nostdlib -Wl,-ignore:longsections")
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)

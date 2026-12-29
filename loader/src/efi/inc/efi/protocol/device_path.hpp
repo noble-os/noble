@@ -19,11 +19,12 @@
 
 import auxid;
 
+#include <auxid/macros.hpp>
 #include <efi/types.hpp>
 
 namespace nos::loader::efi
 {
-  class BootServices;
+  struct BootServices;
 
   enum class EDevicePathType : u8
   {
@@ -39,6 +40,7 @@ namespace nos::loader::efi
   inline constexpr u8 END_INSTANCE_DEVICE_PATH_SUBTYPE = 0x01;
   inline constexpr u8 FILE_PATH_MEDIA_DEVICE_PATH_SUBTYPE = 0x04;
 
+  // The first node of a path. The others follow right behind it, so a copy of one node is not a path.
   struct DevicePathProtocol
   {
     static constexpr Guid GUID = "09576e91-6d3f-11d2-8e39-00a0c969723b"_guid;
@@ -57,9 +59,12 @@ namespace nos::loader::efi
       return type == EDevicePathType::End && sub_type == END_ENTIRE_DEVICE_PATH_SUBTYPE;
     }
 
+    AU_NEEDS_TRUSTED("another node follows this one, in the same memory")
+
     [[nodiscard]] auto next() const -> const DevicePathProtocol *
     {
-      return reinterpret_cast<const DevicePathProtocol *>(reinterpret_cast<const u8 *>(this) + node_length());
+      // SAFETY: the caller promises that the next node is where this one ends. Nodes have no alignment.
+      AU_UNSAFE return reinterpret_cast<const DevicePathProtocol *>(reinterpret_cast<const u8 *>(this) + node_length());
     }
 
     static constexpr auto header(EDevicePathType type, u8 sub_type, u16 length) -> DevicePathProtocol
@@ -72,17 +77,27 @@ namespace nos::loader::efi
       return header(EDevicePathType::End, END_ENTIRE_DEVICE_PATH_SUBTYPE, sizeof(DevicePathProtocol));
     }
 
-    auto device_path_size_without_end(unsigned max_nodes = 64) -> Size
+    AU_NEEDS_TRUSTED("this is a whole device path, with its end or max_nodes nodes")
+
+    [[nodiscard]] auto device_path_size_without_end(unsigned max_nodes = 64) const -> Size
     {
-      return device_path_size_without_end(this, max_nodes);
+      // SAFETY: the caller promises the same.
+      AU_UNSAFE return device_path_size_without_end(this, max_nodes);
     }
 
-    auto append_file_path(BootServices &bs, const Char16 *path) -> EfiResult<DevicePathProtocol *>
+    AU_NEEDS_TRUSTED("this is a whole device path, path is null-terminated, and bs are the boot services")
+
+    [[nodiscard]] auto append_file_path(BootServices &bs, const Char16 *path) const -> EfiResult<DevicePathProtocol *>
     {
-      return append_file_path(bs, this, path);
+      // SAFETY: the caller promises the same.
+      AU_UNSAFE return append_file_path(bs, this, path);
     }
 
+    AU_NEEDS_TRUSTED("path is a whole device path, with its end or max_nodes nodes")
     static auto device_path_size_without_end(const DevicePathProtocol *path, unsigned max_nodes = 64) -> Size;
+
+    // A new path in pool memory, which the caller frees: `device`, and then the file.
+    AU_NEEDS_TRUSTED("device is a whole device path, path is null-terminated, and bs are the boot services")
     static auto append_file_path(BootServices &bs, const DevicePathProtocol *device, const Char16 *path)
         -> EfiResult<DevicePathProtocol *>;
   };

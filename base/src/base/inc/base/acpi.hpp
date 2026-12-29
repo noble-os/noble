@@ -19,6 +19,8 @@
 
 import auxid;
 
+#include <auxid/macros.hpp>
+
 namespace nos::base
 {
 
@@ -37,16 +39,22 @@ namespace nos::base
   inline constexpr char SIG_SRAT[] = "SRAT";
   inline constexpr char SIG_BGRT[] = "BGRT";
 
+  AU_NEEDS_TRUSTED("data has length bytes")
+
   inline auto checksum_ok(const void *data, usize length) -> bool
   {
-    const auto *bytes = static_cast<const u8 *>(data);
     u8 sum = 0;
-    while (length-- != 0)
-      sum = static_cast<u8>(sum + *bytes++);
+    // SAFETY: the caller promises that there are length bytes.
+    AU_UNSAFE
+    {
+      const auto *bytes = static_cast<const u8 *>(data);
+      while (length-- != 0)
+        sum = static_cast<u8>(sum + *bytes++);
+    }
     return sum == 0;
   }
 
-  struct [[gnu::packed]] Rsdp
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") Rsdp
   {
     char signature[8];
     u8 checksum;
@@ -66,18 +74,24 @@ namespace nos::base
       return revision >= 2 && xsdt_address != 0;
     }
 
+    AU_NEEDS_TRUSTED("the whole table is in memory, with all the bytes that its header says")
+
     auto is_valid() const -> bool
     {
-      for (usize i = 0; i < sizeof(signature); i++)
-        if (signature[i] != SIG_RSDP[i])
+      // SAFETY: SIG_RSDP has all characters of the signature and a zero. The caller promises the bytes of the table.
+      AU_UNSAFE
+      {
+        for (usize i = 0; i < sizeof(signature); i++)
+          if (signature[i] != SIG_RSDP[i])
+            return false;
+        if (!checksum_ok(this, V1_LENGTH))
           return false;
-      if (!checksum_ok(this, V1_LENGTH))
-        return false;
-      return revision < 2 || checksum_ok(this, length);
+        return revision < 2 || checksum_ok(this, length);
+      }
     }
   };
 
-  struct [[gnu::packed]] SdtHeader
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") SdtHeader
   {
     char signature[4];
     u32 length;
@@ -94,13 +108,16 @@ namespace nos::base
       return signature[0] == sig[0] && signature[1] == sig[1] && signature[2] == sig[2] && signature[3] == sig[3];
     }
 
+    AU_NEEDS_TRUSTED("the whole table is in memory, with all the bytes that its header says")
+
     auto is_valid() const -> bool
     {
-      return checksum_ok(this, length);
+      // SAFETY: the caller promises the bytes of the table.
+      AU_UNSAFE return checksum_ok(this, length);
     }
   };
 
-  struct [[gnu::packed]] Rsdt
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") Rsdt
   {
     SdtHeader header;
     u32 entries[];
@@ -110,15 +127,19 @@ namespace nos::base
       return (header.length - sizeof(SdtHeader)) / sizeof(u32);
     }
 
+    AU_NEEDS_TRUSTED(
+        "index is below entry_count(), and the whole table is in memory, with all the bytes that its header says")
+
     [[nodiscard]] auto entry(usize index) const -> u32
     {
-      u32 value;
-      __builtin_memcpy(&value, reinterpret_cast<const u8 *>(entries) + index * 4, sizeof(value));
+      u32 value = 0;
+      // SAFETY: the caller promises that the entry is in the table.
+      AU_UNSAFE __builtin_memcpy(&value, reinterpret_cast<const u8 *>(entries) + index * 4, sizeof(value));
       return value;
     }
   };
 
-  struct [[gnu::packed]] Xsdt
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") Xsdt
   {
     SdtHeader header;
     u64 entries[];
@@ -128,10 +149,14 @@ namespace nos::base
       return (header.length - sizeof(SdtHeader)) / sizeof(u64);
     }
 
+    AU_NEEDS_TRUSTED(
+        "index is below entry_count(), and the whole table is in memory, with all the bytes that its header says")
+
     [[nodiscard]] auto entry(usize index) const -> u64
     {
-      u64 value;
-      __builtin_memcpy(&value, reinterpret_cast<const u8 *>(entries) + index * 8, sizeof(value));
+      u64 value = 0;
+      // SAFETY: the caller promises that the entry is in the table.
+      AU_UNSAFE __builtin_memcpy(&value, reinterpret_cast<const u8 *>(entries) + index * 8, sizeof(value));
       return value;
     }
   };
@@ -152,7 +177,7 @@ namespace nos::base
     Qword = 4,
   };
 
-  struct [[gnu::packed]] GenericAddress
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") GenericAddress
   {
     EAddressSpace address_space_id;
     u8 register_bit_width;
@@ -175,7 +200,7 @@ namespace nos::base
   inline constexpr u32 FADT_RESET_REG_SUP = 1u << 10;
   inline constexpr u32 FADT_HW_REDUCED_ACPI = 1u << 20;
 
-  struct [[gnu::packed]] Fadt
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") Fadt
   {
     SdtHeader header;
     u32 firmware_ctrl;
@@ -237,6 +262,8 @@ namespace nos::base
 
     u64 hypervisor_vendor_id;
 
+    static constexpr usize X_DSDT_OFFSET = 140;
+
     auto provides(usize field_end) const -> bool
     {
       return header.length >= field_end;
@@ -244,7 +271,7 @@ namespace nos::base
 
     auto dsdt_address() const -> u64
     {
-      if (provides(__builtin_offsetof(Fadt, x_dsdt) + sizeof(u64)) && x_dsdt != 0)
+      if (provides(X_DSDT_OFFSET + sizeof(u64)) && x_dsdt != 0)
         return x_dsdt;
       return dsdt;
     }
@@ -264,41 +291,55 @@ namespace nos::base
     LocalX2ApicNmi = 10,
   };
 
-  struct [[gnu::packed]] MadtEntryHeader
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") MadtEntryHeader
   {
     EMadtEntryType type;
     u8 length;
 
-    template<typename T> auto as() const -> const T *
+    template<typename T>
+    AU_NEEDS_TRUSTED("the whole entry is in memory, with all the bytes that its header says")
+    auto as() const -> const T *
     {
-      return type == T::TYPE ? reinterpret_cast<const T *>(this) : nullptr;
+      // SAFETY: the type says what the entry is, and the caller promises all of its bytes.
+      AU_UNSAFE return type == T::TYPE ? reinterpret_cast<const T *>(this) : nullptr;
     }
   };
 
-  struct [[gnu::packed]] Madt
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") Madt
   {
     SdtHeader header;
     u32 local_apic_address;
     u32 flags;
     u8 entries[];
 
-    class Iterator
+    // Goes through the entries. One with a wrong length ends the walk.
+    class AU_LIFETIME(table) Iterator
     {
   public:
-      Iterator(const u8 *at, const u8 *end) : m_at(at), m_end(end)
+      AU_NEEDS_TRUSTED("both are in the same table, and `at` is `end` or an entry before it")
+
+      Iterator(const u8 *AU_IN(table) at, const u8 *AU_IN(table) end) : m_at(at), m_end(end)
       {
       }
 
-      auto operator*() const -> const MadtEntryHeader &
+      auto operator*() const -> const MadtEntryHeader &AU_IN(table)
       {
-        return *reinterpret_cast<const MadtEntryHeader *>(m_at);
+        if (m_at == m_end)
+          __builtin_trap();
+        // SAFETY: not at the end, so there is at least a header, as the constructor and operator++ make sure.
+        AU_UNSAFE return *reinterpret_cast<const MadtEntryHeader *>(m_at);
       }
 
       auto operator++() -> Iterator &
       {
         const u8 length = (**this).length;
 
-        m_at = length == 0 || static_cast<usize>(m_end - m_at) < length ? m_end : m_at + length;
+        // SAFETY: goes to the next entry, but never behind the end of the table.
+        AU_UNSAFE
+        {
+          const auto left = static_cast<usize>(m_end - m_at);
+          m_at = length == 0 || left < length + sizeof(MadtEntryHeader) ? m_end : m_at + length;
+        }
         return *this;
       }
 
@@ -308,24 +349,33 @@ namespace nos::base
       }
 
   private:
-      const u8 *m_at;
-      const u8 *m_end;
+      const u8 *AU_IN(table) m_at;
+      const u8 *AU_IN(table) m_end;
     };
+
+    AU_NEEDS_TRUSTED("the whole table is in memory, with all the bytes that its header says")
 
     auto begin() const -> Iterator
     {
-      return {entries, table_end()};
+      // SAFETY: the caller promises that the table is whole.
+      AU_UNSAFE return {entries, table_end()};
     }
+
+    AU_NEEDS_TRUSTED("the whole table is in memory, with all the bytes that its header says")
 
     auto end() const -> Iterator
     {
-      return {table_end(), table_end()};
+      // SAFETY: the caller promises that the table is whole.
+      AU_UNSAFE return {table_end(), table_end()};
     }
 
 private:
+    AU_NEEDS_TRUSTED("the whole table is in memory, with all the bytes that its header says")
+
     auto table_end() const -> const u8 *
     {
-      return reinterpret_cast<const u8 *>(this) + header.length;
+      // SAFETY: the caller promises that the table has as many bytes as its header says.
+      AU_UNSAFE return reinterpret_cast<const u8 *>(this) + header.length;
     }
   };
 
@@ -341,7 +391,7 @@ private:
   inline constexpr u16 MADT_TRIGGER_EDGE = 0x4;
   inline constexpr u16 MADT_TRIGGER_LEVEL = 0xc;
 
-  struct [[gnu::packed]] MadtLocalApic
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") MadtLocalApic
   {
     static constexpr EMadtEntryType TYPE = EMadtEntryType::LocalApic;
 
@@ -351,7 +401,7 @@ private:
     u32 flags;
   };
 
-  struct [[gnu::packed]] MadtIoApic
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") MadtIoApic
   {
     static constexpr EMadtEntryType TYPE = EMadtEntryType::IoApic;
 
@@ -362,7 +412,7 @@ private:
     u32 global_system_interrupt_base;
   };
 
-  struct [[gnu::packed]] MadtIntSrcOverride
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") MadtIntSrcOverride
   {
     static constexpr EMadtEntryType TYPE = EMadtEntryType::IntSrcOverride;
 
@@ -373,7 +423,7 @@ private:
     u16 flags;
   };
 
-  struct [[gnu::packed]] MadtNmiSource
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") MadtNmiSource
   {
     static constexpr EMadtEntryType TYPE = EMadtEntryType::NmiSource;
 
@@ -382,7 +432,7 @@ private:
     u32 global_system_interrupt;
   };
 
-  struct [[gnu::packed]] MadtLocalApicNmi
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") MadtLocalApicNmi
   {
     static constexpr EMadtEntryType TYPE = EMadtEntryType::LocalApicNmi;
 
@@ -392,7 +442,7 @@ private:
     u8 local_apic_lint;
   };
 
-  struct [[gnu::packed]] MadtLocalApicOverride
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") MadtLocalApicOverride
   {
     static constexpr EMadtEntryType TYPE = EMadtEntryType::LocalApicOverride;
 
@@ -401,7 +451,7 @@ private:
     u64 local_apic_address;
   };
 
-  struct [[gnu::packed]] MadtLocalX2Apic
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") MadtLocalX2Apic
   {
     static constexpr EMadtEntryType TYPE = EMadtEntryType::LocalX2Apic;
 
@@ -412,7 +462,7 @@ private:
     u32 acpi_processor_uid;
   };
 
-  struct [[gnu::packed]] MadtLocalX2ApicNmi
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") MadtLocalX2ApicNmi
   {
     static constexpr EMadtEntryType TYPE = EMadtEntryType::LocalX2ApicNmi;
 
@@ -423,7 +473,7 @@ private:
     u8 reserved[3];
   };
 
-  struct [[gnu::packed]] Hpet
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") Hpet
   {
     SdtHeader header;
     u32 event_timer_block_id;
@@ -433,7 +483,7 @@ private:
     u8 page_protection;
   };
 
-  struct [[gnu::packed]] McfgEntry
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") McfgEntry
   {
     u64 base_address;
     u16 pci_segment_group;
@@ -442,7 +492,7 @@ private:
     u32 reserved;
   };
 
-  struct [[gnu::packed]] Mcfg
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") Mcfg
   {
     SdtHeader header;
     u8 reserved[8];
@@ -458,6 +508,7 @@ private:
   static_assert(sizeof(SdtHeader) == 36);
   static_assert(sizeof(GenericAddress) == 12);
   static_assert(sizeof(Fadt) == 276);
+  static_assert(__builtin_offsetof(Fadt, x_dsdt) == Fadt::X_DSDT_OFFSET);
   static_assert(sizeof(Madt) == 44);
   static_assert(sizeof(Hpet) == 56);
   static_assert(sizeof(McfgEntry) == 16);

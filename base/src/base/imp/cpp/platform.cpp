@@ -17,73 +17,89 @@
 
 import auxid;
 
+#include <auxid/freestanding.hpp>
+#include <auxid/macros.hpp>
 #include <base/platform.hpp>
+#include <base/print.hpp>
+
+#include <string.h>
+
+#include <array>
+#include <span>
 
 namespace nos::base::platform
 {
-  alloc_func_t g_alloc_func{nullptr};
-  free_func_t g_free_func{nullptr};
-  write_func_t g_write_func{nullptr};
-  halt_func_t g_halt_func{nullptr};
-  random_seed_func_t g_random_seed_func{nullptr};
+  namespace
+  {
+    struct Hooks
+    {
+      alloc_func_t alloc{nullptr};
+      free_func_t free{nullptr};
+      write_func_t write{nullptr};
+      halt_func_t halt{nullptr};
+      random_seed_func_t random_seed{nullptr};
+    };
+
+    // SAFETY: only install() changes it, which runs before any other processor is started. Everything else gets a copy.
+    AU_UNSAFE constinit Hooks g_hooks{};
+
+    [[nodiscard]] auto hooks() noexcept -> Hooks
+    {
+      // SAFETY: only a copy leaves, and install() is not running.
+      AU_UNSAFE return g_hooks;
+    }
+  } // namespace
 
   [[nodiscard]] auto is_installed() noexcept -> bool
   {
-    return g_alloc_func != nullptr && g_free_func != nullptr && g_write_func != nullptr && g_halt_func != nullptr &&
-           g_random_seed_func != nullptr;
+    const Hooks h = hooks();
+    return h.alloc != nullptr && h.free != nullptr && h.write != nullptr && h.halt != nullptr &&
+           h.random_seed != nullptr;
   }
 
   auto install(alloc_func_t alloc, free_func_t free, write_func_t write, halt_func_t halt,
                random_seed_func_t random_seed) noexcept -> void
   {
-    g_alloc_func = alloc;
-    g_free_func = free;
-    g_write_func = write;
-    g_halt_func = halt;
-    g_random_seed_func = random_seed;
+    // SAFETY: called at the start, when this is the only code that runs, and nobody has a reference to it.
+    AU_UNSAFE g_hooks = Hooks{alloc, free, write, halt, random_seed};
   }
 } // namespace nos::base::platform
-
-#include <string.h>
-#include <base/print.hpp>
 
 namespace nos::base
 {
   [[noreturn]] auto halt() noexcept -> void
   {
-    if (platform::g_halt_func != nullptr)
-      platform::g_halt_func();
+    const auto stop = platform::hooks().halt;
+    if (stop != nullptr)
+      stop();
 
     for (;;)
       __builtin_trap();
   }
 
-  auto write(const char *text, size_t length) noexcept -> void
-  {
-    if (platform::g_write_func != nullptr && text != nullptr && length != 0)
-      platform::g_write_func(text, length);
-  }
-
   auto write(au::StringView text) noexcept -> void
   {
-    write(text.data(), text.size());
+    const auto put = platform::hooks().write;
+    if (put != nullptr && !text.empty())
+      put(text);
   }
 
-  auto write_cstr(const char *text) noexcept -> void
+  auto write_cstr(AU_NULL_TERMINATED const char *text) noexcept -> void
   {
-    write(text, text != nullptr ? strlen(text) : 0);
+    if (text != nullptr)
+      write(au::StringView(text));
   }
 
   auto write_u64(u64 value) noexcept -> void
   {
-    char digits[10];
-    size_t at = sizeof(digits);
+    std::array<char, 20> digits{}; // As many as the largest u64 has.
+    size_t at = digits.size();
     do
     {
       digits[--at] = static_cast<char>('0' + value % 10);
       value /= 10;
     } while (value != 0);
-    write(&digits[at], sizeof(digits) - at);
+    write(au::StringView(std::span<const char>(digits).subspan(at)));
   }
 } // namespace nos::base
 
@@ -94,16 +110,22 @@ extern "C"
 
   void *auxid_heap_alloc(size_t size, size_t align) noexcept
   {
-    if (g_alloc_func == nullptr)
+    const auto alloc = hooks().alloc;
+    if (alloc == nullptr)
       return nullptr;
-    return g_alloc_func(size, align);
+    return alloc(size, align);
   }
+
+  AU_NEEDS_TRUSTED("ptr is null, or a block of this heap that nobody uses again")
 
   void auxid_heap_free(void *ptr, size_t, size_t) noexcept
   {
-    if (ptr != nullptr && g_free_func != nullptr)
-      g_free_func(ptr);
+    const auto free = hooks().free;
+    if (ptr != nullptr && free != nullptr)
+      free(ptr);
   }
+
+  AU_NEEDS_TRUSTED("ptr is null, or a block of this heap with old_size bytes that nobody uses again")
 
   void *auxid_heap_realloc(void *ptr, size_t old_size, size_t new_size, size_t align) noexcept
   {
@@ -112,13 +134,19 @@ extern "C"
       return nullptr;
     if (ptr != nullptr)
     {
-      memcpy(fresh, ptr, old_size < new_size ? old_size : new_size);
-      auxid_heap_free(ptr, old_size, align);
+      // SAFETY: both blocks have at least the smaller of the two sizes, and the new one is not a part of the old one.
+      // The caller gives up the old one.
+      AU_UNSAFE
+      {
+        memcpy(fresh, ptr, old_size < new_size ? old_size : new_size);
+        auxid_heap_free(ptr, old_size, align);
+      }
     }
     return fresh;
   }
 
-  [[noreturn]] void auxid_panic(const char *msg, const char *file, au::u32 line) noexcept
+  [[noreturn]] void auxid_panic(AU_NULL_TERMINATED const char *msg, AU_NULL_TERMINATED const char *file,
+                                au::u32 line) noexcept
   {
     write_cstr("\n[PANIC]: ");
     write_cstr(msg);
@@ -132,9 +160,10 @@ extern "C"
 
   au::u64 auxid_random_seed(void) noexcept
   {
-    if (g_random_seed_func == nullptr)
+    const auto random_seed = hooks().random_seed;
+    if (random_seed == nullptr)
       auxid_panic("auxid_random_seed: no platform installed", __FILE__, __LINE__);
-    return g_random_seed_func();
+    return random_seed();
   }
 
 } // extern "C"

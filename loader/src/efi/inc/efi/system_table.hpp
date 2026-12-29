@@ -38,8 +38,6 @@ namespace nos::loader::efi
   inline constexpr u32 EVT_SIGNAL_EXIT_BOOT_SERVICES = 0x00000201;
   inline constexpr u32 EVT_SIGNAL_VIRTUAL_ADDRESS_CHANGE = 0x60000202;
 
-  using EventNotify = void(EFIAPI *)(Event event, void *context);
-
   enum class ETimerDelay : u32
   {
     TimerCancel,
@@ -66,7 +64,8 @@ namespace nos::loader::efi
   inline constexpr u32 OPEN_PROTOCOL_BY_DRIVER = 0x00000010;
   inline constexpr u32 OPEN_PROTOCOL_EXCLUSIVE = 0x00000020;
 
-  struct OpenProtocolInformationEntry
+  struct AU_TRUSTED("laid out by the UEFI specification. The firmware owns what the pointers lead to")
+      OpenProtocolInformationEntry
   {
     Handle agent_handle;
     Handle controller_handle;
@@ -74,9 +73,11 @@ namespace nos::loader::efi
     u32 open_count;
   };
 
-  struct BootServices
+  struct AU_TRUSTED("laid out by the UEFI specification. The firmware owns what the pointers lead to") BootServices
   {
     static constexpr u64 SIGNATURE = 0x56524553544f4f42ULL;
+
+    using EventNotify = void(EFIAPI *)(Event event, void *context);
 
     TableHeader hdr;
 
@@ -174,7 +175,7 @@ namespace nos::loader::efi
     u32 capsule_image_size;
   };
 
-  struct RuntimeServices
+  struct AU_TRUSTED("laid out by the UEFI specification. The firmware owns what the pointers lead to") RuntimeServices
   {
     static constexpr u64 SIGNATURE = 0x56524553544e5552ULL;
 
@@ -207,7 +208,8 @@ namespace nos::loader::efi
                                          u64 *remaining_variable_storage_size, u64 *maximum_variable_size);
   };
 
-  struct ConfigurationTable
+  struct AU_TRUSTED("laid out by the UEFI specification. The firmware owns what the pointers lead to")
+      ConfigurationTable
   {
     Guid vendor_guid;
     void *vendor_table;
@@ -231,9 +233,11 @@ namespace nos::loader::efi
     return revision & 0xffff;
   }
 
-  struct SystemTable
+  struct AU_TRUSTED("laid out by the UEFI specification. The firmware owns what the pointers lead to") SystemTable
   {
     static constexpr u64 SIGNATURE = 0x5453595320494249ULL;
+
+    using ImageEntryPoint = EStatus(EFIAPI *)(Handle image_handle, SystemTable *system_table);
 
     TableHeader hdr;
     Char16 *firmware_vendor;
@@ -249,8 +253,6 @@ namespace nos::loader::efi
     Size number_of_table_entries;
     ConfigurationTable *configuration_table;
   };
-
-  using ImageEntryPoint = EStatus(EFIAPI *)(Handle image_handle, SystemTable *system_table);
 
   static_assert(sizeof(BootServices) == 376);
   static_assert(sizeof(RuntimeServices) == 136);
