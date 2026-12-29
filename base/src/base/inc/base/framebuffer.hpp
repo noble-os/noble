@@ -66,6 +66,13 @@ public:
     // `pixels` has `w` pixels for each of the `h` rows.
     virtual auto put_pixels(u32 x, u32 y, std::span<const Pixel> pixels, u32 w, u32 h) -> void = 0;
 
+    virtual auto is_format_bgr() -> bool = 0;
+
+    [[nodiscard]] inline auto get_memory() const -> u32 *
+    {
+      return m_memory.data();
+    }
+
     [[nodiscard]] inline auto get_width() const -> u32
     {
       return m_width;
@@ -74,6 +81,11 @@ public:
     [[nodiscard]] inline auto get_height() const -> u32
     {
       return m_height;
+    }
+
+    [[nodiscard]] inline auto get_stride() const -> u32
+    {
+      return m_stride;
     }
 
 protected:
@@ -139,6 +151,11 @@ public:
     using IFramebuffer::fill_pixels;
     using IFramebuffer::put_pixel;
 
+    auto is_format_bgr() -> bool override
+    {
+      return false;
+    }
+
     auto put_pixel(u32 x, u32 y, u8 b, u8 g, u8 r) -> void override
     {
       if (!contains(x, y))
@@ -194,6 +211,11 @@ public:
 
     using IFramebuffer::fill_pixels;
     using IFramebuffer::put_pixel;
+
+    auto is_format_bgr() -> bool override
+    {
+      return true;
+    }
 
     auto put_pixel(u32 x, u32 y, u8 b, u8 g, u8 r) -> void override
     {

@@ -18,6 +18,7 @@ target_sources(nos-base
       inc/base/platform.hpp
       inc/base/print.hpp
       inc/base/pe.hpp
+      inc/base/xtloader.hpp
       inc/base/framebuffer.hpp
 )
 

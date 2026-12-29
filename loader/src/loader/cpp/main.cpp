@@ -19,6 +19,7 @@ import auxid;
 
 #include <fs.hpp>
 #include <base/pe.hpp>
+#include <base/xtloader.hpp>
 #include <auxid/bytes.hpp>
 #include <auxid/macros.hpp>
 #include <base/print.hpp>
@@ -310,23 +311,6 @@ private:
     return address + nt.optional.entry_point;
   }
 
-  auto start_xt_loader(base::IFramebuffer &fb) -> efi::EfiResult<>
-  {
-    Vec<u8> xt_loader_data;
-    {
-      AU_TRY_VAR(xt_loader_file, fs::find_file_on_image_volume(u"\\EFI\\NOBLE\\xtloader"));
-      xt_loader_data = AU_TRY(fs::read_file(xt_loader_file));
-    }
-
-    const u64 entry_point = AU_TRY(load_pe(xt_loader_data));
-
-    // SAFETY: load_pe() checked that it is inside of the image, which is in executable memory and stays there. That the
-    // code at this place is a function of this type is up to the xtloader that is installed.
-    AU_UNSAFE reinterpret_cast<void(__cdecl *)(base::IFramebuffer & fb)>(entry_point)(fb);
-
-    return {};
-  }
-
   auto clear_console() -> void
   {
     // SAFETY: the system table and its console are there until the boot services end.
@@ -356,8 +340,44 @@ private:
     fb->clear();
     fb->put_pix_image_center(fb->get_width() / 2, fb->get_height() / 2, noble_icon_pixels);
 
-    // [IATODO]: TEMPORARY PASSING fb by ref, need to alloc memory in xt loader
-    AU_TRY_DISCARD(start_xt_loader(*fb));
+    Vec<u8> xt_loader_data;
+    {
+      AU_TRY_VAR(xt_loader_file, fs::find_file_on_image_volume(u"\\EFI\\NOBLE\\xtloader"));
+      xt_loader_data = AU_TRY(fs::read_file(xt_loader_file));
+    }
+
+    const u64 xt_loader_entry_point = AU_TRY(load_pe(xt_loader_data));
+
+    efi::Size mmap_size{}, mmap_key{}, mmap_desc_size{};
+    u32 mmap_desc_version{};
+    efi::MemoryDescriptor *mmap{};
+    efi::g_bs->get_memory_map(&mmap_size, mmap, &mmap_key, &mmap_desc_size, &mmap_desc_version);
+    mmap_size += 2 * mmap_desc_size;
+    AU_TRY_DISCARD(efi::check(efi::g_bs->allocate_pool(efi::EMemoryType::LoaderData, mmap_size, (void **) &mmap)));
+    if (const auto r =
+            efi::check(efi::g_bs->get_memory_map(&mmap_size, mmap, &mmap_key, &mmap_desc_size, &mmap_desc_version));
+        r.is_err())
+    {
+      const auto status = r.err();
+      AU_TRY_DISCARD(efi::check(efi::g_bs->free_pool(mmap)));
+      return fail(status);
+    }
+    AU_TRY_DISCARD(efi::check(efi::g_bs->free_pool(mmap)));
+
+    efi::g_bs->exit_boot_services(efi::g_ih, mmap_key);
+
+    base::xtloader::XTLoadInfo xt_load_info{
+        .framebuffer =
+            {
+                .base = reinterpret_cast<usize>(fb->get_memory()),
+                .width = fb->get_width(),
+                .height = fb->get_height(),
+                .stride = fb->get_stride(),
+                .is_bgr = fb->is_format_bgr(),
+            },
+    };
+
+    AU_UNSAFE reinterpret_cast<base::xtloader::EntryPoint>(xt_loader_entry_point)(xt_load_info);
 
     while (true)
     {

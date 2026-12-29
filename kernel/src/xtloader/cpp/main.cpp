@@ -18,8 +18,22 @@
 import auxid;
 
 #include <base/framebuffer.hpp>
+#include <base/xtloader.hpp>
 
-extern "C" void xt_loader_main(nos::base::IFramebuffer &fb)
+using namespace au;
+
+extern "C" void xt_loader_main(nos::base::xtloader::XTLoadInfo load_info)
 {
-  fb.fill_pixels(0, 0, 100, 100, 0, 100, 20);
+  nos::base::FramebufferRGBX _fb_rgb{Span<u32>(reinterpret_cast<u32 *>(load_info.framebuffer.base),
+                                               load_info.framebuffer.width * load_info.framebuffer.height * 4),
+                                     load_info.framebuffer.width, load_info.framebuffer.height,
+                                     load_info.framebuffer.stride};
+  nos::base::FramebufferBGRX _fb_bgr{Span<u32>(reinterpret_cast<u32 *>(load_info.framebuffer.base),
+                                               load_info.framebuffer.width * load_info.framebuffer.height * 4),
+                                     load_info.framebuffer.width, load_info.framebuffer.height,
+                                     load_info.framebuffer.stride};
+  nos::base::IFramebuffer *fb =
+      load_info.framebuffer.is_bgr ? (nos::base::IFramebuffer *) &_fb_bgr : (nos::base::IFramebuffer *) &_fb_rgb;
+
+  fb->fill_pixels(0, 0, 250, 100, 0, 200, 10);
 }
