@@ -70,6 +70,6 @@ enforce = false
 
 [[section]]
 name = "dev-config"
-paths = [".clang-format", ".clang-tidy", ".clangd", ".vscode/**"]
+paths = [".clang-format", ".clang-tidy", ".clangd", ".vscode/**", "auxid.toml"]
 required = 1
 enforce = false

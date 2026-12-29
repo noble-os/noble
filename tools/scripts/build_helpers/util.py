@@ -100,9 +100,9 @@ def report_warn(s):
 def report_error(s):
   print(f"\033[31m[NOBLE]: {s}\033[39m", flush=True)
 
-def run_cmd_step(name, cmd):
+def run_cmd_step(name, cmd, **options):
   report_status(f"Running {name} Step..")
-  result = subprocess.run(cmd, capture_output=True, check=False)
+  result = subprocess.run(cmd, capture_output=True, check=False, **options)
   stdout = result.stdout.decode(errors="replace")
   stderr = result.stderr.decode(errors="replace")
   if result.returncode != 0:

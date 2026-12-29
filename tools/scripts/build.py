@@ -5,6 +5,7 @@
 
 from build_helpers.setup import setup_noble_build
 from build_helpers.util import report_status, report_error, run_cmd_step
+from build_helpers.validate import require_auxid, validate_strict
 
 import argparse
 import shutil
@@ -33,6 +34,7 @@ def main(args: list[str]):
   if shutil.which("cmake") is None:
     report_error("Failed to find cmake")
     exit(-1)
+  require_auxid()
 
   if Path(sys.prefix).resolve() != (BUILD_ENV_DIR / "venv").resolve():
     venv_python = setup_noble_build(ROOT_DIR, BUILD_ENV_DIR)
@@ -53,6 +55,8 @@ def buildenv_main(args: list[str]):
   opts = parse_args(args[1:])
   selected_arch = opts.arch
   
+  validate_strict(ROOT_DIR, selected_arch)
+
   build_dir = ROOT_DIR / "out" / selected_arch
   
   if not (build_dir / "CMakeCache.txt").is_file():

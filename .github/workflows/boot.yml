@@ -46,6 +46,12 @@ jobs:
           sudo apt-get install -y --no-install-recommends ninja-build cmake \
             ${{ matrix.arch == 'amd64' && 'qemu-system-x86 ovmf ipxe-qemu' || 'qemu-system-arm qemu-efi-aarch64 ipxe-qemu' }}
 
+      - name: Install auxid
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/auxid-org/auxid-cli/main/install.sh | sh
+          echo "$HOME/.auxid/bin" >> "$GITHUB_PATH"
+
+      # Validates the code as Strict first, and stops if that fails.
       - name: Build
         run: python3 tools/scripts/build.py --arch ${{ matrix.arch }}
 
