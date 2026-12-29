@@ -15,6 +15,11 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-extern "C" void xt_loader_main()
+import auxid;
+
+#include <base/framebuffer.hpp>
+
+extern "C" void xt_loader_main(nos::base::IFramebuffer &fb)
 {
+  fb.fill_pixels(0, 0, 100, 100, 0, 100, 20);
 }

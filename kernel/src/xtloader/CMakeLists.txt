@@ -20,6 +20,7 @@ target_include_directories(nos-xtloader
 target_link_libraries(nos-xtloader
   PRIVATE
     nos::base
+    Auxid::libauxid-core
 )
 
 target_link_options(nos-xtloader PRIVATE

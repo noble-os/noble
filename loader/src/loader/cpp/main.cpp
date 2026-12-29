@@ -310,7 +310,7 @@ private:
     return address + nt.optional.entry_point;
   }
 
-  auto start_xt_loader() -> efi::EfiResult<>
+  auto start_xt_loader(base::IFramebuffer &fb) -> efi::EfiResult<>
   {
     Vec<u8> xt_loader_data;
     {
@@ -322,7 +322,7 @@ private:
 
     // SAFETY: load_pe() checked that it is inside of the image, which is in executable memory and stays there. That the
     // code at this place is a function of this type is up to the xtloader that is installed.
-    AU_UNSAFE reinterpret_cast<void(__cdecl *)()>(entry_point)();
+    AU_UNSAFE reinterpret_cast<void(__cdecl *)(base::IFramebuffer & fb)>(entry_point)(fb);
 
     return {};
   }
@@ -356,7 +356,8 @@ private:
     fb->clear();
     fb->put_pix_image_center(fb->get_width() / 2, fb->get_height() / 2, noble_icon_pixels);
 
-    AU_TRY_DISCARD(start_xt_loader());
+    // [IATODO]: TEMPORARY PASSING fb by ref, need to alloc memory in xt loader
+    AU_TRY_DISCARD(start_xt_loader(*fb));
 
     while (true)
     {
