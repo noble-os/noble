@@ -25,11 +25,14 @@ def parse_args(args: list[str]) -> argparse.Namespace:
     default="amd64",
     help="target architecture (default: amd64)",
   )
+  parser.add_argument(
+    "--skip-validation",
+    action="store_true"
+  )
   return parser.parse_args(args)
 
 def main(args: list[str]):
   opts = parse_args(args[1:])
-  selected_arch = opts.arch
 
   if shutil.which("cmake") is None:
     report_error("Failed to find cmake")
@@ -54,8 +57,9 @@ from build_helpers.diskgen import build_disk_image
 def buildenv_main(args: list[str]):
   opts = parse_args(args[1:])
   selected_arch = opts.arch
-  
-  validate_strict(ROOT_DIR, selected_arch)
+
+  if not opts.skip_validation:
+    validate_strict(ROOT_DIR, selected_arch)
 
   build_dir = ROOT_DIR / "out" / selected_arch
   
