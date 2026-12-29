@@ -19,6 +19,15 @@
 
 import auxid;
 
+#include <auxid/bytes.hpp>
+#include <auxid/macros.hpp>
+
+#include <array>
+#include <bit>
+#include <concepts>
+#include <optional>
+#include <span>
+
 namespace nos::base::pe
 {
   inline constexpr au::u16 DOS_MAGIC = 0x5a4d;
@@ -139,5 +148,32 @@ namespace nos::base::pe
   static_assert(sizeof(NtHeaders64) == 264);
   static_assert(sizeof(SectionHeader) == 40);
   static_assert(sizeof(RelocationBlock) == 8);
+
+  // Where the optional header starts, from the start of the NT headers.
+  inline constexpr au::usize OPTIONAL_HEADER_OFFSET = sizeof(NtHeaders64) - sizeof(OptionalHeader64);
+  static_assert(OPTIONAL_HEADER_OFFSET == offsetof(NtHeaders64, optional));
+
+  // The parts of a PE file that are only numbers, without padding, so every pattern of bytes is one.
+  template<typename T>
+  concept Header = std::same_as<T, DosHeader> || std::same_as<T, NtHeaders64> || std::same_as<T, SectionHeader> ||
+                   std::same_as<T, RelocationBlock>;
+
+  // A copy of the header at `at`, which needs no alignment. Empty if it is not all inside of `from`.
+  template<Header T>
+  [[nodiscard]] constexpr auto try_load(std::span<const au::u8> from, au::usize at) -> std::optional<T>
+  {
+    const auto raw = au::bytes::try_take<sizeof(T)>(from, at);
+    if (!raw)
+      return std::nullopt;
+    std::array<au::u8, sizeof(T)> copy{};
+    au::usize i = 0;
+    for (const au::u8 byte : *raw)
+    {
+      copy[i] = byte;
+      ++i;
+    }
+    // SAFETY: Header only accepts types that are nothing but numbers.
+    AU_UNSAFE return std::bit_cast<T>(copy);
+  }
 
 } // namespace nos::base::pe

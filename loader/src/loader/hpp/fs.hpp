@@ -19,15 +19,31 @@
 
 import auxid;
 
+#include <auxid/macros.hpp>
 #include <efi/efi.hpp>
+
+#include <memory>
 
 namespace nos::loader::fs
 {
   using namespace au;
 
-  auto open_image_volume() -> efi::EfiResult<efi::FileProtocol *>;
-  auto read_file(efi::FileProtocol *file) -> efi::EfiResult<Vec<u8>>;
-  auto find_file(const efi::Char16 *name) -> efi::EfiResult<efi::FileProtocol *>;
-  auto find_file_on_image_volume(const efi::Char16 *name) -> efi::EfiResult<efi::FileProtocol *>;
-  auto get_image_device_path(const efi::Char16 *path = nullptr) -> efi::EfiResult<efi::DevicePathProtocol *>;
+  struct CloseFile
+  {
+    AU_NEEDS_TRUSTED("file is open, and nobody uses it again")
+    AU_TRUSTED("only a File calls it, once, with the open file that it owns")
+    auto operator()(efi::FileProtocol *file) const -> void;
+  };
+
+  // An open file or directory of the firmware, which is closed at the end of its scope.
+  using File = std::unique_ptr<efi::FileProtocol, CloseFile>;
+
+  auto open_image_volume() -> efi::EfiResult<File>;
+  auto read_file(const File &file) -> efi::EfiResult<Vec<u8>>;
+  auto find_file(AU_NULL_TERMINATED const efi::Char16 *name) -> efi::EfiResult<File>;
+  auto find_file_on_image_volume(AU_NULL_TERMINATED const efi::Char16 *name) -> efi::EfiResult<File>;
+
+  // Without a path, the one of the device itself, which belongs to the firmware.
+  auto get_image_device_path(AU_NULL_TERMINATED const efi::Char16 *path = nullptr)
+      -> efi::EfiResult<efi::DevicePathProtocol *>;
 } // namespace nos::loader::fs

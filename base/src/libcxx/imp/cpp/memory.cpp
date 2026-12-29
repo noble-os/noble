@@ -15,6 +15,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+#include <auxid/macros.hpp>
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -35,10 +37,15 @@ namespace
 
   auto aligned(const void *p) -> bool
   {
-    return (reinterpret_cast<uintptr_t>(p) & K_ALIGN_MASK) == 0;
+    // SAFETY: only the number is used.
+    AU_UNSAFE return (reinterpret_cast<uintptr_t>(p) & K_ALIGN_MASK) == 0;
   }
 
-  auto copy_forward(unsigned char *d, const unsigned char *s, size_t n) -> void
+  AU_NEEDS_TRUSTED("both have n bytes")
+
+  // SAFETY: the caller promises n bytes, and nothing outside of them is touched. A Word may alias every type, and is
+  // only used where both are aligned.
+  AU_UNSAFE auto copy_forward(unsigned char *d, const unsigned char *s, size_t n) -> void
   {
     if (((reinterpret_cast<uintptr_t>(d) ^ reinterpret_cast<uintptr_t>(s)) & K_ALIGN_MASK) == 0)
     {
@@ -54,7 +61,11 @@ namespace
       *d++ = *s++;
   }
 
-  auto copy_backward(unsigned char *d, const unsigned char *s, size_t n) -> void
+  AU_NEEDS_TRUSTED("both have n bytes")
+
+  // SAFETY: the caller promises n bytes, and nothing outside of them is touched. A Word may alias every type, and is
+  // only used where both are aligned.
+  AU_UNSAFE auto copy_backward(unsigned char *d, const unsigned char *s, size_t n) -> void
   {
     d += n;
     s += n;
@@ -81,13 +92,20 @@ namespace
 extern "C"
 {
 
-  void *memcpy(void *__restrict dst, const void *__restrict src, size_t n)
+  AU_NEEDS_TRUSTED("both have n bytes, which do not overlap")
+
+  // SAFETY: the caller promises n bytes, and nothing outside of them is touched.
+  AU_UNSAFE void *memcpy(void *__restrict dst, const void *__restrict src, size_t n)
   {
     copy_forward(static_cast<unsigned char *>(dst), static_cast<const unsigned char *>(src), n);
     return dst;
   }
 
-  void *memmove(void *dst, const void *src, size_t n)
+  AU_NEEDS_TRUSTED("both have n bytes")
+
+  // SAFETY: the caller promises n bytes, and nothing outside of them is touched. The direction never overwrites what is
+  // still to be read.
+  AU_UNSAFE void *memmove(void *dst, const void *src, size_t n)
   {
     auto *d = static_cast<unsigned char *>(dst);
     const auto *s = static_cast<const unsigned char *>(src);
@@ -98,7 +116,10 @@ extern "C"
     return dst;
   }
 
-  void *memset(void *dst, int value, size_t n)
+  AU_NEEDS_TRUSTED("dst has n bytes")
+
+  // SAFETY: the caller promises n bytes, and nothing outside of them is touched. A Word may alias every type.
+  AU_UNSAFE void *memset(void *dst, int value, size_t n)
   {
     auto *d = static_cast<unsigned char *>(dst);
     const auto byte = static_cast<unsigned char>(value);
@@ -115,7 +136,10 @@ extern "C"
     return dst;
   }
 
-  int memcmp(const void *lhs, const void *rhs, size_t n)
+  AU_NEEDS_TRUSTED("both have n bytes")
+
+  // SAFETY: the caller promises n bytes, and nothing outside of them is touched. A Word may alias every type.
+  AU_UNSAFE int memcmp(const void *lhs, const void *rhs, size_t n)
   {
     const auto *a = static_cast<const unsigned char *>(lhs);
     const auto *b = static_cast<const unsigned char *>(rhs);
@@ -130,7 +154,10 @@ extern "C"
     return 0;
   }
 
-  void *memchr(const void *src, int value, size_t n)
+  AU_NEEDS_TRUSTED("src has n bytes")
+
+  // SAFETY: the caller promises n bytes, and nothing outside of them is touched. A Word may alias every type.
+  AU_UNSAFE void *memchr(const void *src, int value, size_t n)
   {
     const auto *p = static_cast<const unsigned char *>(src);
     const auto byte = static_cast<unsigned char>(value);
@@ -150,7 +177,11 @@ extern "C"
     return nullptr;
   }
 
-  size_t strlen(const char *s)
+  AU_NEEDS_TRUSTED("s is null-terminated")
+
+  // SAFETY: the caller promises an end. An aligned Word never crosses into another page, so reading one that has the
+  // end in it cannot fault, even if some of its bytes are behind the end.
+  AU_UNSAFE size_t strlen(const char *s)
   {
     const char *p = s;
     while (!aligned(p))

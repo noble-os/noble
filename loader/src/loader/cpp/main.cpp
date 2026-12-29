@@ -19,81 +19,72 @@ import auxid;
 
 #include <fs.hpp>
 #include <base/pe.hpp>
+#include <auxid/bytes.hpp>
 #include <auxid/macros.hpp>
 #include <base/print.hpp>
 #include <base/framebuffer.hpp>
+#include <efi/device.hpp>
 #include <cpu-check.hpp>
+#include <platform.hpp>
+
+#include <memory>
+#include <span>
 
 namespace nos::loader
 {
-  struct Framebuffer
+  // Null if the device has no screen whose pixels are in memory.
+  auto open_linear_fb(const efi::Device &device) -> std::unique_ptr<nos::base::IFramebuffer AU_IN(static)>
   {
-    efi::GraphicsOutputProtocol *gop{};
-    nos::base::IFramebuffer *fb{};
-  };
+    const auto found = device.find<efi::GraphicsOutputProtocol>();
+    if (found.is_err())
+      return nullptr;
 
-  auto find_linear_fb_gop() -> efi::GraphicsOutputProtocol *
-  {
-    efi::GraphicsOutputProtocol *result = nullptr;
-
-    static const auto has_linear_fb = [](efi::GraphicsOutputProtocol *gop) -> bool {
-      if (!gop || !gop->mode || !gop->mode->info || gop->mode->frame_buffer_base == 0)
-        return false;
-      const auto format = gop->mode->info->pixel_format;
-      return format == efi::EGraphicsPixelFormat::PixelRedGreenBlueReserved8BitPerColor ||
-             format == efi::EGraphicsPixelFormat::PixelBlueGreenRedReserved8BitPerColor;
-    };
-
-    auto s = efi::g_bs->handle_protocol(efi::g_st->console_out_handle, &efi::GraphicsOutputProtocol::GUID,
-                                        (void **) &result);
-    if (!efi::is_error(s) && has_linear_fb(result))
-      return result;
-
-    efi::Size count = 0;
-    efi::Handle *handles = nullptr;
-    s = efi::g_bs->locate_handle_buffer(efi::ELocateSearchType::ByProtocol, &efi::GraphicsOutputProtocol::GUID, nullptr,
-                                        &count, &handles);
-    if (efi::is_error(s))
-      return result;
-
-    result = nullptr;
-
-    for (efi::Size i = 0; i < count && !result; ++i)
+    // SAFETY: find() gives no null, and the firmware keeps what its interface leads to. With these two formats, all
+    // rows of the screen are mapped at frame_buffer_base, with 32 bits for each pixel, and nothing else of the loader
+    // draws.
+    AU_UNSAFE
     {
-      void *dev_path = nullptr;
-      if (efi::is_error(efi::g_bs->handle_protocol(handles[i], &efi::DevicePathProtocol::GUID, &dev_path)))
-        continue;
+      const efi::GraphicsOutputProtocol *const gop = found.unwrap();
+      if (!gop->mode || !gop->mode->info || gop->mode->frame_buffer_base == 0)
+        return nullptr;
 
-      if (efi::is_error(efi::g_bs->handle_protocol(handles[i], &efi::GraphicsOutputProtocol::GUID, (void **) &result)))
-        continue;
+      const auto &info = *gop->mode->info;
+      const auto width = info.horizontal_resolution;
+      const auto height = info.vertical_resolution;
+      const auto stride = info.pixels_per_scan_line;
+      const std::span<u32> memory(reinterpret_cast<u32 *>(gop->mode->frame_buffer_base), usize{stride} * height);
 
-      if (!has_linear_fb(result))
-      {
-        result = nullptr;
-        continue;
-      }
+      if (info.pixel_format == efi::EGraphicsPixelFormat::PixelRedGreenBlueReserved8BitPerColor)
+        return nos::base::IFramebuffer::create_rgbx(memory, width, height, stride);
+      if (info.pixel_format == efi::EGraphicsPixelFormat::PixelBlueGreenRedReserved8BitPerColor)
+        return nos::base::IFramebuffer::create_bgrx(memory, width, height, stride);
+      return nullptr;
     }
-
-    efi::g_bs->free_pool(handles);
-
-    return result;
   }
 
-  auto get_framebuffer() -> Framebuffer
+  auto console_device() -> efi::Device
   {
-    const auto gop = find_linear_fb_gop();
-    if (!gop)
-      return {};
+    // SAFETY: the system table is there from the start, and the handle in it is the firmware's.
+    AU_UNSAFE return efi::Device(efi::g_st->console_out_handle);
+  }
 
-    const auto *const info = gop->mode->info;
-    auto *const memory = reinterpret_cast<void *>(gop->mode->frame_buffer_base);
-    const auto width = info->horizontal_resolution;
-    const auto height = info->vertical_resolution;
-    const auto stride = info->pixels_per_scan_line;
+  // The screen of the console, or else the first one that works. Null if there is none.
+  auto get_framebuffer() -> std::unique_ptr<nos::base::IFramebuffer AU_IN(static)>
+  {
+    if (auto fb = open_linear_fb(console_device()); fb != nullptr)
+      return fb;
 
-    if (info->pixel_format == efi::EGraphicsPixelFormat::PixelRedGreenBlueReserved8BitPerColor)
-      return {gop, nos::base::IFramebuffer::create_rgbx(memory, width, height, stride)};
-    return {gop, nos::base::IFramebuffer::create_bgrx(memory, width, height, stride)};
+    const auto devices = efi::find_devices<efi::GraphicsOutputProtocol>();
+    if (devices.is_err())
+      return nullptr;
+    for (const efi::Device &device : devices.unwrap())
+    {
+      if (device.find<efi::DevicePathProtocol>().is_err())
+        continue;
+      if (auto fb = open_linear_fb(device); fb != nullptr)
+        return fb;
+    }
+    return nullptr;
   }
 
 #if LOADER_ARCH_ARM64
@@ -105,8 +96,8 @@ namespace nos::loader
   // The headers of a PE file whose headers and sections are known to lie inside both the file and the image.
   struct PeHeaders
   {
-    const base::pe::NtHeaders64 *nt{};
-    const base::pe::SectionHeader *sections{};
+    base::pe::NtHeaders64 nt{};
+    Vec<base::pe::SectionHeader> sections;
   };
 
   auto section_copy_size(const base::pe::SectionHeader &section) -> u32
@@ -114,48 +105,46 @@ namespace nos::loader
     return (section.raw_size > section.virtual_size) ? section.virtual_size : section.raw_size;
   }
 
-  auto parse_pe(const u8 *pe_data, u64 pe_size) -> efi::EfiResult<PeHeaders>
+  auto parse_pe(std::span<const u8> pe) -> efi::EfiResult<PeHeaders>
   {
-    if (pe_size < sizeof(base::pe::DosHeader))
-      return fail(efi::EStatus::CompromisedData);
-    const auto dos = (const base::pe::DosHeader *) pe_data;
-    if (dos->magic != base::pe::DOS_MAGIC || u64{dos->nt_offset} + sizeof(base::pe::NtHeaders64) > pe_size)
+    const auto dos = base::pe::try_load<base::pe::DosHeader>(pe, 0);
+    if (!dos || dos->magic != base::pe::DOS_MAGIC)
       return fail(efi::EStatus::CompromisedData);
 
-    const auto nt = (const base::pe::NtHeaders64 *) (pe_data + dos->nt_offset);
-    if (nt->signature != base::pe::NT_SIGNATURE)
+    const auto nt = base::pe::try_load<base::pe::NtHeaders64>(pe, dos->nt_offset);
+    if (!nt || nt->signature != base::pe::NT_SIGNATURE)
       return fail(efi::EStatus::CompromisedData);
     if (nt->file.machine != PE_MACHINE || nt->optional.magic != base::pe::OPTIONAL_MAGIC_PE32_PLUS ||
         nt->optional.section_alignment > efi::PAGE_SIZE)
       return fail(efi::EStatus::Unsupported);
 
     const auto &optional = nt->optional;
-    if (nt->file.optional_header_size < sizeof(base::pe::OptionalHeader64) || optional.headers_size > pe_size ||
+    if (nt->file.optional_header_size < sizeof(base::pe::OptionalHeader64) || optional.headers_size > pe.size() ||
         optional.headers_size > optional.image_size || optional.entry_point == 0 ||
         optional.entry_point >= optional.image_size)
       return fail(efi::EStatus::CompromisedData);
 
-    const auto sections_offset =
-        u64{dos->nt_offset} + offsetof(base::pe::NtHeaders64, optional) + nt->file.optional_header_size;
-    if (sections_offset + u64{nt->file.section_count} * sizeof(base::pe::SectionHeader) > pe_size)
-      return fail(efi::EStatus::CompromisedData);
-
-    const auto sections = (const base::pe::SectionHeader *) (pe_data + sections_offset);
+    PeHeaders headers{*nt, {}};
+    u64 offset = u64{dos->nt_offset} + base::pe::OPTIONAL_HEADER_OFFSET + nt->file.optional_header_size;
     for (u16 i = 0; i < nt->file.section_count; i++)
     {
-      const auto &s = sections[i];
-      const auto copy_size = section_copy_size(s);
-      if (u64{s.virtual_address} + s.virtual_size > optional.image_size ||
-          (copy_size != 0 && u64{s.raw_offset} + copy_size > pe_size))
+      const auto s = base::pe::try_load<base::pe::SectionHeader>(pe, offset);
+      if (!s)
         return fail(efi::EStatus::CompromisedData);
+      const auto copy_size = section_copy_size(*s);
+      if (u64{s->virtual_address} + s->virtual_size > optional.image_size ||
+          (copy_size != 0 && u64{s->raw_offset} + copy_size > pe.size()))
+        return fail(efi::EStatus::CompromisedData);
+      headers.sections.push_back(*s);
+      offset += sizeof(base::pe::SectionHeader);
     }
 
-    return PeHeaders{nt, sections};
+    return headers;
   }
 
-  auto relocate_pe(u64 base_addr, const base::pe::NtHeaders64 &nt) -> efi::EStatus
+  // `image` is the loaded image, which is going to run at `base_addr`.
+  auto relocate_pe(std::span<u8> image, u64 base_addr, const base::pe::NtHeaders64 &nt) -> efi::EStatus
   {
-    const u64 image_size = nt.optional.image_size;
     const u64 delta = base_addr - nt.optional.image_base; // may wrap around
     if (delta == 0)
       return efi::EStatus::Success;
@@ -165,110 +154,188 @@ namespace nos::loader
       return efi::EStatus::Success;
 
     const auto dir = nt.optional.directories[base::pe::DIRECTORY_BASE_RELOCATION];
-    if (u64{dir.virtual_address} + dir.size > image_size)
+    if (u64{dir.virtual_address} + dir.size > image.size())
       return efi::EStatus::CompromisedData;
 
     for (u64 offset = 0; offset < dir.size;)
     {
-      base::pe::RelocationBlock block;
-      if (dir.size - offset < sizeof(block))
-        return efi::EStatus::CompromisedData;
-      const u64 block_addr = base_addr + dir.virtual_address + offset;
-      memcpy(&block, (const void *) block_addr, sizeof(block));
-      if (block.block_size < sizeof(block) || block.block_size > dir.size - offset)
+      const u64 block_at = dir.virtual_address + offset;
+      const auto block = base::pe::try_load<base::pe::RelocationBlock>(image, block_at);
+      if (!block || block->block_size < sizeof(base::pe::RelocationBlock) || block->block_size > dir.size - offset)
         return efi::EStatus::CompromisedData;
 
-      const auto entries = (const u16 *) (block_addr + sizeof(block));
-      const auto count = (block.block_size - sizeof(block)) / sizeof(u16);
+      const auto count = (block->block_size - sizeof(base::pe::RelocationBlock)) / sizeof(u16);
       for (u64 i = 0; i < count; i++)
       {
-        const u32 type = entries[i] >> 12;
+        const auto entry =
+            bytes::try_load_le<u16>(image, block_at + sizeof(base::pe::RelocationBlock) + i * sizeof(u16));
+        if (!entry)
+          return efi::EStatus::CompromisedData;
+        const u32 type = *entry >> 12;
         if (type == base::pe::RELOCATION_ABSOLUTE)
           continue;
         if (type != base::pe::RELOCATION_DIR64)
           return efi::EStatus::Unsupported;
 
-        u64 value;
-        const u64 target = u64{block.page_rva} + (entries[i] & 0xfff);
-        if (target + sizeof(value) > image_size)
+        const u64 target = u64{block->page_rva} + (*entry & 0xfff);
+        const auto value = bytes::try_load_le<u64>(image, target);
+        if (!value || !bytes::try_store_le<u64>(image, target, *value + delta))
           return efi::EStatus::CompromisedData;
-        memcpy(&value, (const void *) (base_addr + target), sizeof(value));
-        value += delta;
-        memcpy((void *) (base_addr + target), &value, sizeof(value));
       }
 
-      offset += block.block_size;
+      offset += block->block_size;
     }
 
     return efi::EStatus::Success;
   }
 
+  // Memory of the firmware for code, which starts out as zeros. Frees it, unless leave() was called.
+  class AU_TRUSTED("owns the pages until leave(), so nothing else frees or uses them") CodePages final
+  {
+public:
+    [[nodiscard]] static auto allocate(efi::Size size) -> efi::EfiResult<CodePages>
+    {
+      const auto page_count = efi::size_to_pages(size);
+      efi::PhysicalAddress address{};
+      // SAFETY: the firmware gives whole pages that nothing else uses, at least `size` bytes, and maps them where they
+      // are.
+      AU_UNSAFE
+      {
+        AU_TRY_DISCARD(efi::check(efi::g_bs->allocate_pages(efi::EAllocateType::AllocateAnyPages,
+                                                            efi::EMemoryType::LoaderCode, page_count, &address)));
+        memset(reinterpret_cast<void *>(address), 0, size);
+        return CodePages(std::span<u8>(reinterpret_cast<u8 *>(address), size), page_count);
+      }
+    }
+
+    CodePages(CodePages &&other) noexcept : m_bytes(other.m_bytes), m_page_count(other.m_page_count)
+    {
+      other.m_bytes = {};
+      other.m_page_count = 0;
+    }
+
+    CodePages(const CodePages &) = delete;
+    auto operator=(const CodePages &) -> CodePages & = delete;
+    auto operator=(CodePages &&) -> CodePages & = delete;
+
+    ~CodePages()
+    {
+      // SAFETY: this is the only owner, and the count is the one that it was allocated with.
+      AU_UNSAFE if (m_page_count != 0) efi::g_bs->free_pages(address(), m_page_count);
+    }
+
+    [[nodiscard]] auto bytes() -> std::span<u8>
+    {
+      return m_bytes;
+    }
+
+    [[nodiscard]] auto address() const -> u64
+    {
+      // SAFETY: only the number is used.
+      AU_UNSAFE return reinterpret_cast<u64>(m_bytes.data());
+    }
+
+    // The memory stays from now on, for the code in it.
+    auto leave() -> void
+    {
+      m_page_count = 0;
+    }
+
+private:
+    CodePages(std::span<u8> bytes, efi::Size page_count) : m_bytes(bytes), m_page_count(page_count)
+    {
+    }
+
+    std::span<u8> m_bytes;
+    efi::Size m_page_count = 0;
+  };
+
   // Makes code that was written through the data cache visible to instruction fetches.
-  auto sync_instruction_cache([[maybe_unused]] u64 start, [[maybe_unused]] u64 size) -> void
+  auto sync_instruction_cache([[maybe_unused]] std::span<const u8> code) -> void
   {
 #if LOADER_ARCH_ARM64
-    u64 ctr;
-    __asm__ volatile("mrs %0, ctr_el0" : "=r"(ctr));
-    const u64 dcache_line = u64{4} << ((ctr >> 16) & 0xf);
-    const u64 icache_line = u64{4} << (ctr & 0xf);
-    const u64 end = start + size;
+    // SAFETY: these instructions only read a register and write back caches, at addresses inside of `code`, rounded
+    // down to a cache line.
+    AU_UNSAFE
+    {
+      const auto start = reinterpret_cast<u64>(code.data());
+      u64 ctr;
+      __asm__ volatile("mrs %0, ctr_el0" : "=r"(ctr));
+      const u64 dcache_line = u64{4} << ((ctr >> 16) & 0xf);
+      const u64 icache_line = u64{4} << (ctr & 0xf);
+      const u64 end = start + code.size();
 
-    for (u64 addr = start & ~(dcache_line - 1); addr < end; addr += dcache_line)
-      __asm__ volatile("dc cvau, %0" : : "r"(addr) : "memory");
-    __asm__ volatile("dsb ish" : : : "memory");
-    for (u64 addr = start & ~(icache_line - 1); addr < end; addr += icache_line)
-      __asm__ volatile("ic ivau, %0" : : "r"(addr) : "memory");
-    __asm__ volatile("dsb ish\n\tisb" : : : "memory");
+      for (u64 addr = start & ~(dcache_line - 1); addr < end; addr += dcache_line)
+        __asm__ volatile("dc cvau, %0" : : "r"(addr) : "memory");
+      __asm__ volatile("dsb ish" : : : "memory");
+      for (u64 addr = start & ~(icache_line - 1); addr < end; addr += icache_line)
+        __asm__ volatile("ic ivau, %0" : : "r"(addr) : "memory");
+      __asm__ volatile("dsb ish\n\tisb" : : : "memory");
+    }
 #endif
   }
 
-  auto load_pe(const u8 *pe_data, u64 pe_size) -> efi::EfiResult<void *>
+  // Copies `from` to `at`. False if there is no room.
+  [[nodiscard]] auto copy_into(std::span<u8> image, u64 at, std::span<const u8> from) -> bool
   {
-    AU_TRY_VAR(headers, parse_pe(pe_data, pe_size));
-    const auto &nt = *headers.nt;
-    const auto page_count = efi::size_to_pages(nt.optional.image_size);
+    if (!bytes::fits(image.size(), at, from.size()))
+      return false;
+    return bytes::Writer(image.subspan(at)).write_bytes(from);
+  }
 
-    efi::PhysicalAddress base_addr{};
-    AU_TRY_DISCARD(efi::check(efi::g_bs->allocate_pages(efi::EAllocateType::AllocateAnyPages,
-                                                        efi::EMemoryType::LoaderCode, page_count, &base_addr)));
+  // The address of the entry point. The image stays in memory.
+  auto load_pe(std::span<const u8> pe) -> efi::EfiResult<u64>
+  {
+    AU_TRY_VAR(headers, parse_pe(pe));
+    const auto &nt = headers.nt;
 
-    memset((void *) base_addr, 0, nt.optional.image_size);
-    memcpy((void *) base_addr, pe_data, nt.optional.headers_size);
+    AU_TRY_VAR(pages, CodePages::allocate(nt.optional.image_size));
+    if (!copy_into(pages.bytes(), 0, pe.first(nt.optional.headers_size)))
+      return fail(efi::EStatus::CompromisedData);
 
     // Discardable sections are copied too: .reloc is one of them.
-    for (u16 i = 0; i < nt.file.section_count; i++)
+    for (const auto &s : headers.sections)
     {
-      const auto &s = headers.sections[i];
-      memcpy((void *) (base_addr + s.virtual_address), pe_data + s.raw_offset, section_copy_size(s));
+      const auto copy_size = section_copy_size(s);
+      if (copy_size != 0 && !copy_into(pages.bytes(), s.virtual_address, pe.subspan(s.raw_offset, copy_size)))
+        return fail(efi::EStatus::CompromisedData);
     }
 
-    if (const auto status = relocate_pe(base_addr, nt); efi::is_error(status))
-    {
-      efi::g_bs->free_pages(base_addr, page_count);
-      return fail(status);
-    }
+    const u64 address = pages.address();
+    AU_TRY_DISCARD(efi::check(relocate_pe(pages.bytes(), address, nt)));
 
-    sync_instruction_cache(base_addr, nt.optional.image_size);
+    sync_instruction_cache(pages.bytes());
 
-    return (void *) (base_addr + nt.optional.entry_point);
+    pages.leave();
+    return address + nt.optional.entry_point;
   }
 
   auto start_xt_loader() -> efi::EfiResult<>
   {
-    AU_TRY_VAR(xt_loader_file, fs::find_file_on_image_volume(u"\\EFI\\NOBLE\\xtloader"));
-    AU_TRY_VAR(xt_loader_data, fs::read_file(xt_loader_file));
-    xt_loader_file->close(xt_loader_file);
+    Vec<u8> xt_loader_data;
+    {
+      AU_TRY_VAR(xt_loader_file, fs::find_file_on_image_volume(u"\\EFI\\NOBLE\\xtloader"));
+      xt_loader_data = AU_TRY(fs::read_file(xt_loader_file));
+    }
 
-    AU_TRY_VAR(entry_point, load_pe(xt_loader_data.data(), xt_loader_data.size()));
+    const u64 entry_point = AU_TRY(load_pe(xt_loader_data));
 
-    ((void(__cdecl *)())(entry_point))();
+    // SAFETY: load_pe() checked that it is inside of the image, which is in executable memory and stays there. That the
+    // code at this place is a function of this type is up to the xtloader that is installed.
+    AU_UNSAFE reinterpret_cast<void(__cdecl *)()>(entry_point)();
 
     return {};
   }
 
+  auto clear_console() -> void
+  {
+    // SAFETY: the system table and its console are there until the boot services end.
+    AU_UNSAFE efi::g_st->con_out->clear_screen(efi::g_st->con_out);
+  }
+
   auto run() -> efi::EfiResult<>
   {
-    efi::g_st->con_out->clear_screen(efi::g_st->con_out);
+    clear_console();
 
     {
       const auto result = check_cpu();
@@ -276,16 +343,18 @@ namespace nos::loader
         panic(result.err().c_str());
     }
 
-    const auto [gop, fb] = get_framebuffer();
-    if (!gop)
+    auto fb = get_framebuffer();
+    if (fb == nullptr)
       panic("failed to find a suitable GOP.");
 
-    AU_TRY_VAR(noble_icon_file, fs::find_file_on_image_volume(u"\\EFI\\NOBLE\\noble-logo-mark.pix"));
-    AU_TRY_VAR(noble_icon_pixels, fs::read_file(noble_icon_file));
-    noble_icon_file->close(noble_icon_file);
+    Vec<u8> noble_icon_pixels;
+    {
+      AU_TRY_VAR(noble_icon_file, fs::find_file_on_image_volume(u"\\EFI\\NOBLE\\noble-logo-mark.pix"));
+      noble_icon_pixels = AU_TRY(fs::read_file(noble_icon_file));
+    }
 
     fb->clear();
-    fb->put_pix_image_center(fb->get_width() / 2, fb->get_height() / 2, noble_icon_pixels.data());
+    fb->put_pix_image_center(fb->get_width() / 2, fb->get_height() / 2, noble_icon_pixels);
 
     AU_TRY_DISCARD(start_xt_loader());
 
@@ -297,8 +366,6 @@ namespace nos::loader
   }
 } // namespace nos::loader
 
-#include <platform.hpp>
-
 extern "C"
 {
   using namespace nos::loader;
@@ -306,7 +373,10 @@ extern "C"
   // MSVC-ABI targets ref this
   int _fltused = 0; // NOLINT(readability-identifier-naming)
 
-  auto EFIAPI efi_main(efi::Handle image_handle, efi::SystemTable *system_table) -> efi::EStatus
+  AU_NEEDS_TRUSTED("only the firmware calls it")
+
+  // SAFETY: the firmware calls it once, with the handle of this program and the system table.
+  AU_UNSAFE auto EFIAPI efi_main(efi::Handle image_handle, efi::SystemTable *system_table) -> efi::EStatus
   {
     efi::initialize(image_handle, system_table);
     platform::install();

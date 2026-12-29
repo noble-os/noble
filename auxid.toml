@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# NobleOS - Copyright (C) 2026 IASoft PVT LTD <contact@iasoft.dev>
+
+# Settings of the auxid command. Only it reads this file, and passes them on to the validator.
+
+[project]
+name = "nobleos"
+type = "executable"
+description = "A Windows-compatible operating system"
+author = "IASoft PVT LTD <contact@iasoft.dev>"
+license = "GPL-3.0-or-later"
+
+[validate]
+profile = "strict"
+compliance = "error"
+
+[libraries]
+# Checked in a project of its own, so its marks are taken as true.
+believe = ["base/vendor/libauxid/"]
+# Other people's code inside Auxid.
+exclude = ["base/vendor/libauxid/include/auxid/vendor/"]
+
+[build]
+# The architecture is $NOBLEOS_ARCH, or amd64. tools/scripts/build.py sets it.
+cmake = ["-DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/validate-pe.cmake"]

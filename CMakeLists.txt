@@ -10,6 +10,20 @@ if(NOT NOBLEOS_ARCH MATCHES "^(amd64|arm64)$")
   message(FATAL_ERROR "NOBLEOS_ARCH must be amd64 or arm64, not ${NOBLEOS_ARCH}")
 endif()
 
+# `auxid validate` reads one build directory, so there every project is a part of this one. Nothing in it is shipped.
+if(AUXID_VALIDATING)
+  enable_language(C CXX)
+  foreach(package nos-base nos-hal)
+    # The targets of the package are in this build already, so find_package() has nothing to load.
+    file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/${package}-config.cmake" "")
+  endforeach()
+  foreach(project base hal loader kernel os)
+    add_subdirectory(${project})
+  endforeach()
+  add_library(Auxid::libauxid-core ALIAS libauxid-core) # Its name in the installed package.
+  return()
+endif()
+
 include(ExternalProject)
 
 set(NOBLEOS_ROOT "${CMAKE_CURRENT_LIST_DIR}")

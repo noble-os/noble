@@ -19,6 +19,8 @@ import auxid;
 
 #include <cpu-check.hpp>
 
+#include <auxid/macros.hpp>
+
 #if defined(LOADER_ARCH_ARM64) && LOADER_ARCH_ARM64
 namespace nos::loader::arch
 {
@@ -35,7 +37,7 @@ namespace nos::loader::arch
       Reg reg;
       au::u8 shift;
       au::u8 min;
-      const char *name;
+      StringView AU_IN(static) name;
     };
 
     constexpr Requirement REQUIREMENTS[] = {
@@ -58,30 +60,42 @@ namespace nos::loader::arch
 
     auto current_el() -> au::u64
     {
-      au::u64 value;
-      __asm__ volatile("mrs %0, CurrentEL" : "=r"(value));
+      au::u64 value = 0;
+      // SAFETY: only reads a register, which every privilege level that UEFI runs at may read.
+      AU_UNSAFE
+      {
+        __asm__ volatile("mrs %0, CurrentEL" : "=r"(value));
+      }
       return (value >> 2) & 3;
     }
 
     auto read(Requirement::Reg reg) -> au::u64
     {
-      au::u64 value;
-      if (reg == Requirement::Isar0)
-        __asm__ volatile("mrs %0, id_aa64isar0_el1" : "=r"(value));
-      else
-        __asm__ volatile("mrs %0, id_aa64mmfr1_el1" : "=r"(value));
+      au::u64 value = 0;
+      // SAFETY: only reads a register, which every privilege level that UEFI runs at may read.
+      AU_UNSAFE
+      {
+        if (reg == Requirement::Isar0)
+          __asm__ volatile("mrs %0, id_aa64isar0_el1" : "=r"(value));
+        else
+          __asm__ volatile("mrs %0, id_aa64mmfr1_el1" : "=r"(value));
+      }
       return value;
     }
 
     auto read_mmfr0() -> au::u64
     {
-      au::u64 value;
-      __asm__ volatile("mrs %0, id_aa64mmfr0_el1" : "=r"(value));
+      au::u64 value = 0;
+      // SAFETY: only reads a register, which every privilege level that UEFI runs at may read.
+      AU_UNSAFE
+      {
+        __asm__ volatile("mrs %0, id_aa64mmfr0_el1" : "=r"(value));
+      }
       return value;
     }
   } // namespace
 
-  const char *const MINIMUM_CPU = "an ARMv8.2 CPU (Cortex-A76, Snapdragon 850)";
+  constexpr StringView MINIMUM_CPU = "an ARMv8.2 CPU (Cortex-A76, Snapdragon 850)";
 
   auto check_cpu_state() -> au::ResultT<void, au::String>
   {
@@ -122,7 +136,7 @@ namespace nos::loader::arch
       au::u32 leaf;
       Reg reg;
       au::u8 bit;
-      const char *name;
+      StringView AU_IN(static) name;
     };
 
     constexpr Requirement REQUIREMENTS[] = {
@@ -148,22 +162,26 @@ namespace nos::loader::arch
 
     auto has(const Requirement &r) -> bool
     {
-      unsigned eax, ebx, ecx, edx;
-      if (__get_cpuid_count(r.leaf, 0, &eax, &ebx, &ecx, &edx) == 0)
-        return false;
+      unsigned eax = 0, ebx = 0, ecx = 0, edx = 0;
+      // SAFETY: only writes the four variables. It checks first that the leaf exists.
+      AU_UNSAFE if (__get_cpuid_count(r.leaf, 0, &eax, &ebx, &ecx, &edx) == 0) return false;
       const unsigned value = r.reg == Requirement::Ebx ? ebx : r.reg == Requirement::Ecx ? ecx : edx;
       return (value >> r.bit & 1) != 0;
     }
 
     auto read_cr4() -> au::u64
     {
-      au::u64 value;
-      __asm__ volatile("mov %%cr4, %0" : "=r"(value));
+      au::u64 value = 0;
+      // SAFETY: only reads a register, which every privilege level that UEFI runs at may read.
+      AU_UNSAFE
+      {
+        __asm__ volatile("mov %%cr4, %0" : "=r"(value));
+      }
       return value;
     }
   } // namespace
 
-  const char *const MINIMUM_CPU = "an AMD Zen or Intel 7th generation Core CPU";
+  constexpr StringView MINIMUM_CPU = "an AMD Zen or Intel 7th generation Core CPU";
 
   auto check_cpu_state() -> au::ResultT<void, au::String>
   {

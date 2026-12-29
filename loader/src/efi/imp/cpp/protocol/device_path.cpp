@@ -25,7 +25,9 @@ import auxid;
 
 namespace nos::loader::efi
 {
-  auto DevicePathProtocol::device_path_size_without_end(const DevicePathProtocol *path, unsigned max_nodes) -> Size
+  // SAFETY: the caller promises that the nodes follow each other up to the end, and next() is only taken before it.
+  AU_UNSAFE auto DevicePathProtocol::device_path_size_without_end(const DevicePathProtocol *path, unsigned max_nodes)
+      -> Size
   {
     const auto *base = reinterpret_cast<const u8 *>(path);
     const DevicePathProtocol *node = path;
@@ -40,8 +42,10 @@ namespace nos::loader::efi
     return 0;
   }
 
-  auto DevicePathProtocol::append_file_path(BootServices &bs, const DevicePathProtocol *device, const Char16 *path)
-      -> EfiResult<DevicePathProtocol *>
+  // SAFETY: the pool memory has room for the three parts that are copied into it: the nodes of device without its end,
+  // the node with the file, and a new end. The caller promises that device and path have ends.
+  AU_UNSAFE auto DevicePathProtocol::append_file_path(BootServices &bs, const DevicePathProtocol *device,
+                                                      const Char16 *path) -> EfiResult<DevicePathProtocol *>
   {
     const Size prefix = device_path_size_without_end(device);
     if (prefix == 0)

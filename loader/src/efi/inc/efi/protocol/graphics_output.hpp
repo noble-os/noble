@@ -49,7 +49,8 @@ namespace nos::loader::efi
     u32 pixels_per_scan_line;
   };
 
-  struct GraphicsOutputProtocolMode
+  struct AU_TRUSTED("laid out by the UEFI specification. The firmware owns what the pointers lead to")
+      GraphicsOutputProtocolMode
   {
     u32 max_mode;
     u32 mode;
@@ -76,7 +77,8 @@ namespace nos::loader::efi
     GraphicsOutputBltOperationMax
   };
 
-  struct GraphicsOutputProtocol
+  struct AU_TRUSTED("laid out by the UEFI specification. The firmware owns what the pointers lead to")
+      GraphicsOutputProtocol
   {
     static constexpr Guid GUID = "9042a9de-23dc-4a38-96fb-7aded080516a"_guid;
 

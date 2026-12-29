@@ -19,6 +19,8 @@
 
 import auxid;
 
+#include <auxid/macros.hpp>
+
 #if defined(__x86_64__)
 
 #  define EFIAPI __attribute__((ms_abi))
@@ -34,6 +36,16 @@ namespace nos::loader::efi
 
   using namespace au;
   using namespace au::literals;
+
+  // An au::Guid does not say that threads may share it, and every constant in a header has to be of a type that does.
+  struct AU_SEND("only has numbers") AU_SYNC("only has numbers, and const functions only read them") Guid final
+  {
+    au::Guid value;
+
+    AU_IMPLICIT constexpr Guid(const au::Guid &guid) : value(guid)
+    {
+    }
+  };
 
   using Size = usize;
   using Char16 = char16_t;
@@ -302,8 +314,12 @@ namespace nos::loader::efi
     u64 attribute;
   };
 
+  AU_NEEDS_TRUSTED("descriptor and the next one are in the memory map, and descriptor_size came with that map")
+
   inline auto next_memory_descriptor(MemoryDescriptor *descriptor, Size descriptor_size) -> MemoryDescriptor *
   {
+    // SAFETY: the caller promises that there is a next one, which is descriptor_size bytes further.
+    AU_UNSAFE
     return reinterpret_cast<MemoryDescriptor *>(reinterpret_cast<u8 *>(descriptor) + descriptor_size);
   }
 

@@ -27,15 +27,15 @@ namespace nos::base::platform
 
   typedef void *(*alloc_func_t)(size_t size, size_t align);
   typedef void (*free_func_t)(void *ptr);
-  typedef void (*write_func_t)(const char *text, size_t length);
+  typedef void (*write_func_t)(StringView text);
   typedef void (*halt_func_t)();
   typedef u64 (*random_seed_func_t)();
 
   template<typename P>
-  concept Platform = requires(size_t n, void *ptr, const char *text) {
+  concept Platform = requires(size_t n, void *ptr, StringView text) {
     { P::alloc(n, n) } -> std::same_as<void *>;
     { P::free(ptr) } -> std::same_as<void>;
-    { P::write(text, n) } -> std::same_as<void>;
+    { P::write(text) } -> std::same_as<void>;
     { P::halt() } -> std::same_as<void>;
     { P::random_seed() } -> std::same_as<u64>;
   };
@@ -46,8 +46,7 @@ namespace nos::base::platform
 
   template<Platform P> auto install() noexcept -> void
   {
-    install([](size_t size, size_t align) -> void * { return P::alloc(size, align); }, [](void *ptr) { P::free(ptr); },
-            [](const char *text, size_t length) { P::write(text, length); }, [] { P::halt(); },
-            [] { return P::random_seed(); });
+    // SAFETY: the heap only frees what alloc gave, once.
+    AU_UNSAFE install(&P::alloc, &P::free, &P::write, &P::halt, &P::random_seed);
   }
 } // namespace nos::base::platform

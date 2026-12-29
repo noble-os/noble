@@ -6,6 +6,10 @@
 // Modifications for NobleOS
 // Copyright (C) 2026 IASoft PVT LTD <contact@iasoft.dev>
 
+#include <auxid/macros.hpp>
+
+AU_PROFILE(trusted, "only instantiates the sort of libc++, with the names and types that its headers declare");
+
 #include <algorithm>
 #include <bit>
 
@@ -13,7 +17,7 @@ namespace std::inline _LIBCPP_ABI_NAMESPACE
 {
 
   template<class Comp, class RandomAccessIterator>
-  void __sort(RandomAccessIterator first, RandomAccessIterator last, Comp)
+  auto __sort(RandomAccessIterator first, RandomAccessIterator last, Comp) -> void
   {
     if (first == last)
       return;

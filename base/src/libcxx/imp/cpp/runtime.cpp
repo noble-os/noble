@@ -15,11 +15,15 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+import auxid;
+
 #include <auxid/freestanding.hpp>
+#include <auxid/macros.hpp>
 
 #include <stdarg.h>
 #include <stddef.h>
 
+#include <array>
 #include <new>
 
 namespace
@@ -29,7 +33,8 @@ namespace
 
   auto allocate(size_t size, size_t align) noexcept -> void *
   {
-    return auxid_heap_alloc(size != 0 ? size : 1, align < K_DEFAULT_ALIGN ? K_DEFAULT_ALIGN : align);
+    // SAFETY: takes every size and alignment, and gives null if there is no memory.
+    AU_UNSAFE return auxid_heap_alloc(size != 0 ? size : 1, align < K_DEFAULT_ALIGN ? K_DEFAULT_ALIGN : align);
   }
 
   auto allocate_or_panic(size_t size, size_t align) noexcept -> void *
@@ -40,73 +45,114 @@ namespace
     return p;
   }
 
+  AU_NEEDS_TRUSTED("p is null, or a block from allocate() that nobody uses again")
+
   auto release(void *p) noexcept -> void
   {
-    auxid_heap_free(p, 0, K_DEFAULT_ALIGN);
+    // SAFETY: the caller promises the same. The heap does not use the size and the alignment.
+    AU_UNSAFE auxid_heap_free(p, 0, K_DEFAULT_ALIGN);
   }
 
-  auto format_abort(char *out, size_t cap, const char *format, va_list args) noexcept -> void
+  // Text that is always null-terminated. What does not fit is left out.
+  class Message final
   {
-    size_t at = 0;
-    auto put = [&](char c) {
-      if (at + 1 < cap)
-        out[at++] = c;
-    };
-    auto put_unsigned = [&](unsigned long long v) {
-      char digits[20];
-      int n = 0;
+public:
+    auto put(char c) -> void
+    {
+      if (m_size + 1 < m_text.size())
+        m_text[m_size++] = c;
+    }
+
+    auto put(au::StringView text) -> void
+    {
+      for (const char c : text)
+        put(c);
+    }
+
+    auto put_unsigned(unsigned long long v) -> void
+    {
+      std::array<char, 20> digits{};
+      size_t at = digits.size();
       do
       {
-        digits[n++] = static_cast<char>('0' + v % 10);
+        digits[--at] = static_cast<char>('0' + v % 10);
         v /= 10;
       } while (v != 0);
-      while (n != 0)
-        put(digits[--n]);
-    };
-    for (const char *f = format; *f != '\0'; ++f)
+      for (; at < digits.size(); ++at)
+        put(digits[at]);
+    }
+
+    auto drop_last_newline() -> void
     {
-      if (*f != '%')
+      if (m_size != 0 && m_text[m_size - 1] == '\n')
+        m_text[--m_size] = '\0';
+    }
+
+    AU_NULL_TERMINATED [[nodiscard]] auto c_str() const -> const char *
+    {
+      // SAFETY: put() never writes the last character, which stays 0.
+      AU_UNSAFE return m_text.data();
+    }
+
+private:
+    std::array<char, 256> m_text{};
+    size_t m_size = 0;
+  };
+
+  AU_NEEDS_TRUSTED("args are what the format asks for")
+
+  auto format_abort(Message &out, au::StringView format, va_list args) noexcept -> void
+  {
+    for (size_t at = 0; at < format.size(); ++at)
+    {
+      if (format[at] != '%')
       {
-        put(*f);
+        out.put(format[at]);
         continue;
       }
-      ++f;
-      if (*f == 'z')
-        ++f;
-      switch (*f)
-      {
-      case 's':
-        for (const char *s = va_arg(args, const char *); s != nullptr && *s != '\0'; ++s)
-          put(*s);
+      ++at;
+      const bool is_size = at < format.size() && format[at] == 'z';
+      if (is_size)
+        ++at;
+      if (at >= format.size())
         break;
-      case 'd': {
-        long long v = va_arg(args, int);
-        if (v < 0)
-        {
-          put('-');
-          v = -v;
-        }
-        put_unsigned(static_cast<unsigned long long>(v));
+      switch (format[at])
+      {
+      case 's': {
+        // SAFETY: the caller promises text here, which is null or null-terminated.
+        AU_UNSAFE if (const char *const text = va_arg(args, const char *); text != nullptr)
+            out.put(au::StringView(text));
         break;
       }
-      case 'u':
-        put_unsigned(f[-1] == 'z' ? va_arg(args, size_t) : va_arg(args, unsigned));
+      case 'd': {
+        long long v = 0;
+        // SAFETY: the caller promises an int here.
+        AU_UNSAFE v = va_arg(args, int);
+        if (v < 0)
+        {
+          out.put('-');
+          v = -v;
+        }
+        out.put_unsigned(static_cast<unsigned long long>(v));
         break;
+      }
+      case 'u': {
+        unsigned long long v = 0;
+        // SAFETY: the caller promises a size_t here after a 'z', and an unsigned without it.
+        AU_UNSAFE v = is_size ? va_arg(args, size_t) : va_arg(args, unsigned);
+        out.put_unsigned(v);
+        break;
+      }
       case '%':
-        put('%');
-        break;
-      case '\0':
-        --f;
+        out.put('%');
         break;
       default:
-        put('%');
-        put(*f);
+        out.put('%');
+        out.put(format[at]);
         break;
       }
     }
-    if (at != 0 && out[at - 1] == '\n')
-      --at;
-    out[at] = '\0';
+    out.drop_last_newline();
   }
 
 } // namespace
@@ -130,111 +176,164 @@ namespace std
 
 namespace std::inline _LIBCPP_ABI_NAMESPACE
 {
-  [[noreturn]] void __libcpp_verbose_abort(const char *format, ...) noexcept
+  // SAFETY: only libc++ calls it, whose compiler checks the arguments against the format. The list is ended once.
+  AU_UNSAFE [[noreturn]] auto __libcpp_verbose_abort(const char *format, ...) noexcept -> void
   {
-    char message[256];
+    Message message;
     va_list args;
     va_start(args, format);
-    format_abort(message, sizeof(message), format, args);
+    format_abort(message, au::StringView(format), args);
     va_end(args);
-    auxid_panic(message, "libc++", 0);
+    auxid_panic(message.c_str(), "libc++", 0);
   }
 } // namespace std::inline _LIBCPP_ABI_NAMESPACE
+
+AU_TRUSTED("a new block of the heap, as the language asks for")
 
 auto operator new(size_t size) -> void *
 {
   return allocate_or_panic(size, K_DEFAULT_ALIGN);
 }
 
+AU_TRUSTED("a new block of the heap, as the language asks for")
+
 auto operator new[](size_t size) -> void *
 {
   return allocate_or_panic(size, K_DEFAULT_ALIGN);
 }
+
+AU_TRUSTED("a new block of the heap, as the language asks for")
 
 auto operator new(size_t size, std::align_val_t align) -> void *
 {
   return allocate_or_panic(size, static_cast<size_t>(align));
 }
 
+AU_TRUSTED("a new block of the heap, as the language asks for")
+
 auto operator new[](size_t size, std::align_val_t align) -> void *
 {
   return allocate_or_panic(size, static_cast<size_t>(align));
 }
+
+AU_TRUSTED("a new block of the heap, as the language asks for")
 
 auto operator new(size_t size, const std::nothrow_t &) noexcept -> void *
 {
   return allocate(size, K_DEFAULT_ALIGN);
 }
 
+AU_TRUSTED("a new block of the heap, as the language asks for")
+
 auto operator new[](size_t size, const std::nothrow_t &) noexcept -> void *
 {
   return allocate(size, K_DEFAULT_ALIGN);
 }
+
+AU_TRUSTED("a new block of the heap, as the language asks for")
 
 auto operator new(size_t size, std::align_val_t align, const std::nothrow_t &) noexcept -> void *
 {
   return allocate(size, static_cast<size_t>(align));
 }
 
+AU_TRUSTED("a new block of the heap, as the language asks for")
+
 auto operator new[](size_t size, std::align_val_t align, const std::nothrow_t &) noexcept -> void *
 {
   return allocate(size, static_cast<size_t>(align));
 }
+
+AU_NEEDS_TRUSTED("p is null, or what operator new gave, and nobody uses it again")
+AU_TRUSTED("the caller promises the same as release() needs")
 
 auto operator delete(void *p) noexcept -> void
 {
   release(p);
 }
 
+AU_NEEDS_TRUSTED("p is null, or what operator new gave, and nobody uses it again")
+AU_TRUSTED("the caller promises the same as release() needs")
+
 auto operator delete[](void *p) noexcept -> void
 {
   release(p);
 }
+
+AU_NEEDS_TRUSTED("p is null, or what operator new gave, and nobody uses it again")
+AU_TRUSTED("the caller promises the same as release() needs")
 
 auto operator delete(void *p, size_t) noexcept -> void
 {
   release(p);
 }
 
+AU_NEEDS_TRUSTED("p is null, or what operator new gave, and nobody uses it again")
+AU_TRUSTED("the caller promises the same as release() needs")
+
 auto operator delete[](void *p, size_t) noexcept -> void
 {
   release(p);
 }
+
+AU_NEEDS_TRUSTED("p is null, or what operator new gave, and nobody uses it again")
+AU_TRUSTED("the caller promises the same as release() needs")
 
 auto operator delete(void *p, std::align_val_t) noexcept -> void
 {
   release(p);
 }
 
+AU_NEEDS_TRUSTED("p is null, or what operator new gave, and nobody uses it again")
+AU_TRUSTED("the caller promises the same as release() needs")
+
 auto operator delete[](void *p, std::align_val_t) noexcept -> void
 {
   release(p);
 }
+
+AU_NEEDS_TRUSTED("p is null, or what operator new gave, and nobody uses it again")
+AU_TRUSTED("the caller promises the same as release() needs")
 
 auto operator delete(void *p, size_t, std::align_val_t) noexcept -> void
 {
   release(p);
 }
 
+AU_NEEDS_TRUSTED("p is null, or what operator new gave, and nobody uses it again")
+AU_TRUSTED("the caller promises the same as release() needs")
+
 auto operator delete[](void *p, size_t, std::align_val_t) noexcept -> void
 {
   release(p);
 }
+
+AU_NEEDS_TRUSTED("p is null, or what operator new gave, and nobody uses it again")
+AU_TRUSTED("the caller promises the same as release() needs")
 
 auto operator delete(void *p, const std::nothrow_t &) noexcept -> void
 {
   release(p);
 }
 
+AU_NEEDS_TRUSTED("p is null, or what operator new gave, and nobody uses it again")
+AU_TRUSTED("the caller promises the same as release() needs")
+
 auto operator delete[](void *p, const std::nothrow_t &) noexcept -> void
 {
   release(p);
 }
 
+AU_NEEDS_TRUSTED("p is null, or what operator new gave, and nobody uses it again")
+AU_TRUSTED("the caller promises the same as release() needs")
+
 auto operator delete(void *p, std::align_val_t, const std::nothrow_t &) noexcept -> void
 {
   release(p);
 }
+
+AU_NEEDS_TRUSTED("p is null, or what operator new gave, and nobody uses it again")
+AU_TRUSTED("the caller promises the same as release() needs")
 
 auto operator delete[](void *p, std::align_val_t, const std::nothrow_t &) noexcept -> void
 {

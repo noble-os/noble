@@ -63,7 +63,7 @@ namespace nos::loader::efi
     EStopBitsType stop_bits;
   };
 
-  struct SerialIoProtocol
+  struct AU_TRUSTED("laid out by the UEFI specification. The firmware owns what the pointers lead to") SerialIoProtocol
   {
     static constexpr Guid GUID = "bb25cf6f-f1d4-11d2-9a0c-0090273fc1fd"_guid;
     static constexpr Guid TERMINAL_DEVICE_TYPE_GUID = "6ad9a60f-5815-4c7c-8a10-5053d2bf7a1b"_guid;
