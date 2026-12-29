@@ -28,6 +28,8 @@ namespace nos::base::pe
   inline constexpr au::u16 MACHINE_AMD64 = 0x8664;
   inline constexpr au::u16 MACHINE_ARM64 = 0xaa64;
 
+  inline constexpr au::u16 FILE_RELOCATIONS_STRIPPED = 0x0001;
+
   inline constexpr au::u16 SUBSYSTEM_NATIVE = 1;
 
   inline constexpr au::u16 DLL_DYNAMIC_BASE = 0x0040;
