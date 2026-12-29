@@ -14,7 +14,7 @@ Who wrote the code in this repository: Claude and IASoft Engineers. How it's mea
 | hal | 120 | 0.0% | 100.0% | IASoft Engineers |
 | cmake | 102 | 18.6% | 81.4% | IASoft Engineers |
 | tools | 1,305 | 86.7% | 13.3% | Claude |
-| .github | 105 | 100.0% | 0.0% | Claude |
+| .github | 108 | 100.0% | 0.0% | Claude |
 | os | 87 | 0.0% | 100.0% | IASoft Engineers |
 | Root files | 261 | 44.4% | 55.6% | Mixed: IASoft Engineers, Claude |
 | Other | 8 | 0.0% | 100.0% | IASoft Engineers |
