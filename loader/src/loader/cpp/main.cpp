@@ -278,7 +278,7 @@ private:
   // Copies `from` to `at`. False if there is no room.
   [[nodiscard]] auto copy_into(std::span<u8> image, u64 at, std::span<const u8> from) -> bool
   {
-    if (!bytes::fits(image.size(), at, from.size()))
+    if (at > image.size())
       return false;
     return bytes::Writer(image.subspan(at)).write_bytes(from);
   }
