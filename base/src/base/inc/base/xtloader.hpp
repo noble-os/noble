@@ -34,7 +34,17 @@ namespace nos::base::xtloader
       bool is_bgr{};
     };
 
+    // What the firmware said about the memory when its boot services ended.
+    struct MemoryMap
+    {
+      usize base{};
+      usize size{};            // In bytes, of all descriptors together.
+      usize descriptor_size{}; // From one descriptor to the next. Can be more than the size of the struct.
+      u32 descriptor_version{};
+    };
+
     Framebuffer framebuffer{};
+    MemoryMap memory_map{};
   };
 
   using EntryPoint = void(__cdecl *)(XTLoadInfo &data);

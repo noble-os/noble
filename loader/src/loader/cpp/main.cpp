@@ -18,6 +18,7 @@
 import auxid;
 
 #include <fs.hpp>
+#include <base/base.hpp>
 #include <base/pe.hpp>
 #include <base/xtloader.hpp>
 #include <auxid/bytes.hpp>
@@ -25,6 +26,7 @@ import auxid;
 #include <base/print.hpp>
 #include <base/framebuffer.hpp>
 #include <efi/device.hpp>
+#include <efi/memory_map.hpp>
 #include <cpu-check.hpp>
 #include <platform.hpp>
 
@@ -317,6 +319,57 @@ private:
     AU_UNSAFE efi::g_st->con_out->clear_screen(efi::g_st->con_out);
   }
 
+  auto print_memory_map(const efi::MemoryMap &map) -> void
+  {
+    for (efi::Size i = 0; i < map.count(); ++i)
+    {
+      const auto descriptor = map.at(i);
+      if (!descriptor)
+        break;
+      base::println("Memory, Type: {}, Start: {:#x}, NumPages: {}, Attributes: {:#x}",
+                    static_cast<u32>(descriptor->type), descriptor->physical_start, descriptor->number_of_pages,
+                    descriptor->attribute);
+    }
+  }
+
+  // Ends the boot services, and jumps to the XT loader.
+  [[noreturn]] auto start_xt_loader(u64 entry_point, base::IFramebuffer &fb, efi::MemoryMap &memory_map) -> void
+  {
+    // SAFETY: all files are closed, and from here on, nothing allocates, frees, prints or returns to the firmware.
+    AU_UNSAFE if (efi::exit_boot_services(memory_map).is_err())
+    {
+      // There may be no console any more, but the screen is still there. Red means that the firmware did not let go.
+      fb.fill_pixels(0, 0, fb.get_width(), fb.get_height(), 0, 0, 200);
+      base::halt();
+    }
+
+    // SAFETY: only the number is used.
+    AU_UNSAFE const auto fb_address = reinterpret_cast<usize>(fb.get_memory());
+
+    base::xtloader::XTLoadInfo xt_load_info{
+        .framebuffer =
+            {
+                .base = fb_address,
+                .width = fb.get_width(),
+                .height = fb.get_height(),
+                .stride = fb.get_stride(),
+                .is_bgr = fb.is_format_bgr(),
+            },
+        .memory_map =
+            {
+                .base = memory_map.address(),
+                .size = memory_map.size(),
+                .descriptor_size = memory_map.descriptor_size(),
+                .descriptor_version = memory_map.descriptor_version(),
+            },
+    };
+
+    // SAFETY: load_pe() gave the address of the entry point of the XT loader, which has this type.
+    AU_UNSAFE reinterpret_cast<base::xtloader::EntryPoint>(entry_point)(xt_load_info);
+
+    base::halt();
+  }
+
   auto run() -> efi::EfiResult<>
   {
     clear_console();
@@ -348,49 +401,10 @@ private:
 
     const u64 xt_loader_entry_point = AU_TRY(load_pe(xt_loader_data));
 
-    efi::Size mmap_size{}, mmap_key{}, mmap_desc_size{};
-    u32 mmap_desc_version{};
-    efi::MemoryDescriptor *mmap{};
-    efi::g_bs->get_memory_map(&mmap_size, mmap, &mmap_key, &mmap_desc_size, &mmap_desc_version);
-    mmap_size += 2 * mmap_desc_size; // [IATODO]: Should try in a loop that increases this size when get_memory_map
-                                     // fails with buffer too small
-    AU_TRY_DISCARD(efi::check(efi::g_bs->allocate_pool(efi::EMemoryType::LoaderData, mmap_size, (void **) &mmap)));
-    if (const auto r =
-            efi::check(efi::g_bs->get_memory_map(&mmap_size, mmap, &mmap_key, &mmap_desc_size, &mmap_desc_version));
-        r.is_err())
-    {
-      const auto status = r.err();
-      AU_TRY_DISCARD(efi::check(efi::g_bs->free_pool(mmap)));
-      return fail(status);
-    }
-    for (efi::Size i = 0; i < mmap_size; i += mmap_desc_size)
-    {
-      const auto desc = reinterpret_cast<const efi::MemoryDescriptor *>((reinterpret_cast<u8 *>(mmap) + i));
-      base::println("Memory, Type: {}, PS: {}, VS: {}, NumPages: {}", (u32) desc->type, desc->physical_start,
-                    desc->virtual_start, desc->number_of_pages);
-    }
-    AU_TRY_DISCARD(efi::check(efi::g_bs->free_pool(mmap)));
+    AU_TRY_VAR(memory_map, efi::MemoryMap::read());
+    print_memory_map(memory_map);
 
-    efi::g_bs->exit_boot_services(efi::g_ih, mmap_key);
-
-    base::xtloader::XTLoadInfo xt_load_info{
-        .framebuffer =
-            {
-                .base = reinterpret_cast<usize>(fb->get_memory()),
-                .width = fb->get_width(),
-                .height = fb->get_height(),
-                .stride = fb->get_stride(),
-                .is_bgr = fb->is_format_bgr(),
-            },
-    };
-
-    AU_UNSAFE reinterpret_cast<base::xtloader::EntryPoint>(xt_loader_entry_point)(xt_load_info);
-
-    while (true)
-    {
-    }
-
-    return {};
+    start_xt_loader(xt_loader_entry_point, *fb, memory_map);
   }
 } // namespace nos::loader
 

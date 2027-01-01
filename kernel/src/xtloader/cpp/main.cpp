@@ -17,23 +17,43 @@
 
 import auxid;
 
+#include <auxid/macros.hpp>
 #include <base/framebuffer.hpp>
 #include <base/xtloader.hpp>
 
-using namespace au;
+#include <span>
 
-extern "C" void xt_loader_main(nos::base::xtloader::XTLoadInfo load_info)
+namespace nos::xtloader
 {
-  nos::base::FramebufferRGBX _fb_rgb{Span<u32>(reinterpret_cast<u32 *>(load_info.framebuffer.base),
-                                               load_info.framebuffer.width * load_info.framebuffer.height * 4),
-                                     load_info.framebuffer.width, load_info.framebuffer.height,
-                                     load_info.framebuffer.stride};
-  nos::base::FramebufferBGRX _fb_bgr{Span<u32>(reinterpret_cast<u32 *>(load_info.framebuffer.base),
-                                               load_info.framebuffer.width * load_info.framebuffer.height * 4),
-                                     load_info.framebuffer.width, load_info.framebuffer.height,
-                                     load_info.framebuffer.stride};
-  nos::base::IFramebuffer *fb =
-      load_info.framebuffer.is_bgr ? (nos::base::IFramebuffer *) &_fb_bgr : (nos::base::IFramebuffer *) &_fb_rgb;
+  using namespace au;
 
-  fb->fill_pixels(200, 200, 250, 100, 0, 200, 10);
+  auto draw(base::IFramebuffer &fb) -> void
+  {
+    fb.fill_pixels(200, 200, 250, 100, 0, 200, 10);
+  }
+
+  auto run(const base::xtloader::XTLoadInfo &load_info) -> void
+  {
+    const auto &info = load_info.framebuffer;
+
+    // SAFETY: the loader passes the framebuffer of the firmware, which has `stride` pixels of 32 bits for each row, stays
+    // mapped, and is used by nobody else.
+    AU_UNSAFE const std::span<u32> memory(reinterpret_cast<u32 *>(info.base), usize{info.stride} * info.height);
+
+    if (info.is_bgr)
+    {
+      base::FramebufferBGRX fb(memory, info.width, info.height, info.stride);
+      draw(fb);
+    }
+    else
+    {
+      base::FramebufferRGBX fb(memory, info.width, info.height, info.stride);
+      draw(fb);
+    }
+  }
+} // namespace nos::xtloader
+
+extern "C" void xt_loader_main(nos::base::xtloader::XTLoadInfo &load_info)
+{
+  nos::xtloader::run(load_info);
 }

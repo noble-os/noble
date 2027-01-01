@@ -41,17 +41,4 @@ namespace nos::loader::efi
       g_rs = st->runtime_services;
     }
   }
-
-  auto exit_boot_services(Size map_key) -> void
-  {
-    // SAFETY: g_bs is null once they are gone. The caller promises that nobody needs them any more.
-    AU_UNSAFE
-    {
-      if (!g_bs)
-        return;
-
-      g_st->boot_services->exit_boot_services(g_ih, map_key);
-      g_bs = nullptr;
-    }
-  }
 } // namespace nos::loader::efi

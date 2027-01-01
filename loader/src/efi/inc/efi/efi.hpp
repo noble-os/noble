@@ -42,7 +42,4 @@ namespace nos::loader::efi
 
   AU_NEEDS_TRUSTED("both come from the firmware, which called the entry point with them")
   auto initialize(Handle ih, SystemTable *st) -> void;
-
-  AU_NEEDS_TRUSTED("nobody uses anything of the boot services afterwards, such as a file or their memory")
-  auto exit_boot_services(Size map_key) -> void;
 } // namespace nos::loader::efi
