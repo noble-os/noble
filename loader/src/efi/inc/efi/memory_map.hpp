@@ -44,6 +44,9 @@ public:
 
     [[nodiscard]] auto count() const -> Size;
 
+    // How many descriptors the buffer has room for, so refresh() never gives more.
+    [[nodiscard]] auto max_count() const -> Size;
+
     // A copy of one descriptor. None if there are not that many.
     [[nodiscard]] auto at(Size index) const -> Option<MemoryDescriptor>;
 

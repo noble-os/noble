@@ -32,8 +32,9 @@ namespace nos::loader::efi
       if (g_bs == nullptr)
         return fail(EStatus::Unsupported);
 
-      // The allocation itself can make the map grow, so there is room for more descriptors, and more each time.
-      for (Size spare = 8; spare <= 1024; spare *= 2)
+      // The map grows with this allocation and with later ones, and after the first try to exit, there is no bigger
+      // buffer. So there is room for more descriptors, and more each time.
+      for (Size spare = 32; spare <= 1024; spare *= 2)
       {
         Size size{}, key{}, descriptor_size{};
         u32 version{};
@@ -99,6 +100,11 @@ namespace nos::loader::efi
     return m_descriptor_size == 0 ? 0 : m_size / m_descriptor_size;
   }
 
+  auto MemoryMap::max_count() const -> Size
+  {
+    return m_descriptor_size == 0 ? 0 : m_capacity / m_descriptor_size;
+  }
+
   auto MemoryMap::at(Size index) const -> Option<MemoryDescriptor>
   {
     if (index >= count())
@@ -124,8 +130,8 @@ namespace nos::loader::efi
       if (g_bs == nullptr)
         return fail(EStatus::Unsupported);
 
-      // An event of the firmware can change the map after it was read. The key is wrong then, and the map is read again.
-      // Nothing else may be called in between.
+      // An event of the firmware can change the map after it was read. The key is wrong then, and the map is read
+      // again. Nothing else may be called in between.
       for (u32 attempt = 0; attempt < 8; ++attempt)
       {
         AU_TRY_DISCARD(check(map.refresh()));

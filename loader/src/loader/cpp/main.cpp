@@ -28,8 +28,10 @@ import auxid;
 #include <efi/device.hpp>
 #include <efi/memory_map.hpp>
 #include <cpu-check.hpp>
+#include <memory-regions.hpp>
 #include <platform.hpp>
 
+#include <array>
 #include <memory>
 #include <span>
 
@@ -286,8 +288,15 @@ private:
     return bytes::Writer(image.subspan(at)).write_bytes(from);
   }
 
-  // The address of the entry point. The image stays in memory.
-  auto load_pe(std::span<const u8> pe) -> efi::EfiResult<u64>
+  struct LoadedImage
+  {
+    u64 base{};
+    u64 size{};
+    u64 entry_point{}; // An address.
+  };
+
+  // The image stays in memory.
+  auto load_pe(std::span<const u8> pe) -> efi::EfiResult<LoadedImage>
   {
     AU_TRY_VAR(headers, parse_pe(pe));
     const auto &nt = headers.nt;
@@ -310,7 +319,8 @@ private:
     sync_instruction_cache(pages.bytes());
 
     pages.leave();
-    return address + nt.optional.entry_point;
+    return LoadedImage{
+        .base = address, .size = nt.optional.image_size, .entry_point = address + nt.optional.entry_point};
   }
 
   auto clear_console() -> void
@@ -332,19 +342,53 @@ private:
     }
   }
 
-  // Ends the boot services, and jumps to the XT loader.
-  [[noreturn]] auto start_xt_loader(u64 entry_point, base::IFramebuffer &fb, efi::MemoryMap &memory_map) -> void
+  auto print_memory_regions(std::span<const MemoryRegion> regions) -> void
   {
-    // SAFETY: all files are closed, and from here on, nothing allocates, frees, prints or returns to the firmware.
-    AU_UNSAFE if (efi::exit_boot_services(memory_map).is_err())
-    {
-      // There may be no console any more, but the screen is still there. Red means that the firmware did not let go.
-      fb.fill_pixels(0, 0, fb.get_width(), fb.get_height(), 0, 0, 200);
-      base::halt();
-    }
+    for (const MemoryRegion &region : regions)
+      base::println("Region, Start: {:#x}, Size: {:#x}, Type: {}", region.base, region.size, to_string(region.type));
+  }
 
+  // For when there is no console any more, but the screen is still there.
+  [[noreturn]] auto halt_with_red_screen(base::IFramebuffer &fb) -> void
+  {
+    fb.fill_pixels(0, 0, fb.get_width(), fb.get_height(), 0, 0, 200);
+    base::halt();
+  }
+
+  // Ends the boot services, and jumps to the XT loader. Only returns if that fails before they end.
+  auto start_xt_loader(const LoadedImage &image, base::IFramebuffer &fb) -> efi::EfiResult<>
+  {
     // SAFETY: only the number is used.
     AU_UNSAFE const auto fb_address = reinterpret_cast<usize>(fb.get_memory());
+
+    // The firmware does not say where these are, or only as a part of something else.
+    const std::array<MemoryRegion, 2> extra_regions{{
+        {.base = fb_address,
+         .size = u64{fb.get_stride()} * fb.get_height() * sizeof(u32),
+         .type = EMemoryRegionType::Framebuffer},
+        {.base = image.base, .size = image.size, .type = EMemoryRegionType::XTLoader},
+    }};
+
+    AU_TRY_VAR(memory_map, efi::MemoryMap::read());
+    Vec<MemoryRegion> regions;
+    regions.resize(memory_region_capacity(memory_map, extra_regions.size()));
+
+    // Only to show them. The ones for the XT loader come from the final map.
+    print_memory_map(memory_map);
+    const auto shown_count = build_memory_regions(memory_map, extra_regions, regions);
+    if (shown_count == 0)
+      return fail(efi::EStatus::BufferTooSmall);
+    print_memory_regions(std::span<const MemoryRegion>(regions).first(shown_count));
+
+    // SAFETY: all files are closed, and from here on, nothing allocates, frees, prints or returns to the firmware.
+    AU_UNSAFE if (efi::exit_boot_services(memory_map).is_err()) halt_with_red_screen(fb);
+
+    const auto region_count = build_memory_regions(memory_map, extra_regions, regions);
+    if (region_count == 0)
+      halt_with_red_screen(fb);
+
+    // SAFETY: only the number is used.
+    AU_UNSAFE const auto regions_address = reinterpret_cast<usize>(regions.data());
 
     base::xtloader::XTLoadInfo xt_load_info{
         .framebuffer =
@@ -362,10 +406,15 @@ private:
                 .descriptor_size = memory_map.descriptor_size(),
                 .descriptor_version = memory_map.descriptor_version(),
             },
+        .memory_regions =
+            {
+                .base = regions_address,
+                .count = region_count,
+            },
     };
 
     // SAFETY: load_pe() gave the address of the entry point of the XT loader, which has this type.
-    AU_UNSAFE reinterpret_cast<base::xtloader::EntryPoint>(entry_point)(xt_load_info);
+    AU_UNSAFE reinterpret_cast<base::xtloader::EntryPoint>(image.entry_point)(xt_load_info);
 
     base::halt();
   }
@@ -399,12 +448,8 @@ private:
       xt_loader_data = AU_TRY(fs::read_file(xt_loader_file));
     }
 
-    const u64 xt_loader_entry_point = AU_TRY(load_pe(xt_loader_data));
-
-    AU_TRY_VAR(memory_map, efi::MemoryMap::read());
-    print_memory_map(memory_map);
-
-    start_xt_loader(xt_loader_entry_point, *fb, memory_map);
+    AU_TRY_VAR(xt_loader, load_pe(xt_loader_data));
+    return start_xt_loader(xt_loader, *fb);
   }
 } // namespace nos::loader
 

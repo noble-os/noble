@@ -28,6 +28,7 @@ target_sources(nos-loader
     cpp/main.cpp
     cpp/cpu-check.cpp
     cpp/fs.cpp
+    cpp/memory-regions.cpp
     cpp/platform.cpp
 )
 
