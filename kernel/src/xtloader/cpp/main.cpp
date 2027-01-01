@@ -35,5 +35,5 @@ extern "C" void xt_loader_main(nos::base::xtloader::XTLoadInfo load_info)
   nos::base::IFramebuffer *fb =
       load_info.framebuffer.is_bgr ? (nos::base::IFramebuffer *) &_fb_bgr : (nos::base::IFramebuffer *) &_fb_rgb;
 
-  fb->fill_pixels(0, 0, 250, 100, 0, 200, 10);
+  fb->fill_pixels(200, 200, 250, 100, 0, 200, 10);
 }

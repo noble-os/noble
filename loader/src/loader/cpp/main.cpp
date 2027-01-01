@@ -352,7 +352,8 @@ private:
     u32 mmap_desc_version{};
     efi::MemoryDescriptor *mmap{};
     efi::g_bs->get_memory_map(&mmap_size, mmap, &mmap_key, &mmap_desc_size, &mmap_desc_version);
-    mmap_size += 2 * mmap_desc_size;
+    mmap_size += 2 * mmap_desc_size; // [IATODO]: Should try in a loop that increases this size when get_memory_map
+                                     // fails with buffer too small
     AU_TRY_DISCARD(efi::check(efi::g_bs->allocate_pool(efi::EMemoryType::LoaderData, mmap_size, (void **) &mmap)));
     if (const auto r =
             efi::check(efi::g_bs->get_memory_map(&mmap_size, mmap, &mmap_key, &mmap_desc_size, &mmap_desc_version));
@@ -361,6 +362,12 @@ private:
       const auto status = r.err();
       AU_TRY_DISCARD(efi::check(efi::g_bs->free_pool(mmap)));
       return fail(status);
+    }
+    for (efi::Size i = 0; i < mmap_size; i += mmap_desc_size)
+    {
+      const auto desc = reinterpret_cast<const efi::MemoryDescriptor *>((reinterpret_cast<u8 *>(mmap) + i));
+      base::println("Memory, Type: {}, PS: {}, VS: {}, NumPages: {}", (u32) desc->type, desc->physical_start,
+                    desc->virtual_start, desc->number_of_pages);
     }
     AU_TRY_DISCARD(efi::check(efi::g_bs->free_pool(mmap)));
 
