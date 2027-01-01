@@ -18,10 +18,6 @@ name = "kernel"
 paths = ["kernel/**"]
 
 [[area]]
-name = "hal"
-paths = ["hal/**"]
-
-[[area]]
 name = "cmake"
 paths = ["cmake/**"]
 

@@ -15,9 +15,12 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+#pragma once
+
 import auxid;
 
-namespace nos::hal::cpu
+namespace nos::hal::arch
 {
-
-}
+  // For VBAR_EL1.
+  auto vector_table() -> au::u64;
+} // namespace nos::hal::arch

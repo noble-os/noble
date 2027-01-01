@@ -13,11 +13,9 @@ endif()
 # `auxid validate` reads one build directory, so there every project is a part of this one. Nothing in it is shipped.
 if(AUXID_VALIDATING)
   enable_language(C CXX)
-  foreach(package nos-base nos-hal)
-    # The targets of the package are in this build already, so find_package() has nothing to load.
-    file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/${package}-config.cmake" "")
-  endforeach()
-  foreach(project base hal loader kernel os)
+  # Its targets are in this build already, so find_package() has nothing to load.
+  file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/nos-base-config.cmake" "")
+  foreach(project base loader kernel os)
     add_subdirectory(${project})
   endforeach()
   add_library(Auxid::libauxid-core ALIAS libauxid-core) # Its name in the installed package.
@@ -49,7 +47,6 @@ function(nobleos_add_project name)
 endfunction()
 
 nobleos_add_project(base   INSTALL_DIR ${NOBLEOS_STAGING})
-nobleos_add_project(hal    INSTALL_DIR ${NOBLEOS_STAGING} DEPENDS nos_base)
-nobleos_add_project(loader INSTALL_DIR ${NOBLEOS_DIST}    DEPENDS nos_base nos_hal)
-nobleos_add_project(kernel INSTALL_DIR ${NOBLEOS_DIST}    DEPENDS nos_base nos_hal)
-nobleos_add_project(os     INSTALL_DIR ${NOBLEOS_DIST}    DEPENDS nos_base nos_hal nos_loader nos_kernel)
+nobleos_add_project(loader INSTALL_DIR ${NOBLEOS_DIST}    DEPENDS nos_base)
+nobleos_add_project(kernel INSTALL_DIR ${NOBLEOS_DIST}    DEPENDS nos_base)
+nobleos_add_project(os     INSTALL_DIR ${NOBLEOS_DIST}    DEPENDS nos_base nos_loader nos_kernel)

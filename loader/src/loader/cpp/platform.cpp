@@ -127,7 +127,7 @@ namespace nos::loader::platform
 
     [[noreturn]] static auto halt() -> void
     {
-      // [IATODO] need HAL hal::halt();
+      // [IATODO] Should let the processor sleep.
       while (true)
       {
       }
@@ -135,7 +135,7 @@ namespace nos::loader::platform
 
     static auto random_seed() -> u64
     {
-      u64 z = /* [IATODO] need HAL hal::cycles() + */ 0x9e3779b97f4a7c15ULL;
+      u64 z = /* [IATODO] Should add the cycle counter. */ 0x9e3779b97f4a7c15ULL;
       z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
       z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
       return z ^ (z >> 31);

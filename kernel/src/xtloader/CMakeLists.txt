@@ -10,6 +10,9 @@ set_target_properties(nos-xtloader PROPERTIES
 target_sources(nos-xtloader
   PRIVATE
     cpp/main.cpp
+    cpp/address-space.cpp
+    cpp/frame-allocator.cpp
+    cpp/screen.cpp
 )
 
 target_include_directories(nos-xtloader
@@ -20,6 +23,7 @@ target_include_directories(nos-xtloader
 target_link_libraries(nos-xtloader
   PRIVATE
     nos::base
+    nos::hal
     Auxid::libauxid-core
 )
 

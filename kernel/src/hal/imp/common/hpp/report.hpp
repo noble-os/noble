@@ -14,3 +14,17 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+#pragma once
+
+import auxid;
+
+#include <hal/trap.hpp>
+
+namespace nos::hal::trap
+{
+  auto set_handler(Handler handler) -> void;
+
+  // Calls the handler, and stops the processor. An exception in the handler only stops it.
+  [[noreturn]] auto report(const TrapInfo &info) -> void;
+} // namespace nos::hal::trap

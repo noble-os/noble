@@ -14,3 +14,27 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+#pragma once
+
+import auxid;
+
+#include <base/xtloader.hpp>
+
+namespace nos::xtloader
+{
+  using namespace au;
+
+  struct Color
+  {
+    u8 blue{};
+    u8 green{};
+    u8 red{};
+  };
+
+  // Needs the framebuffer to be mapped at its physical address.
+  auto fill_rect(const base::xtloader::XTLoadInfo::Framebuffer &screen, u32 x, u32 y, u32 width, u32 height,
+                 const Color &color) -> void;
+
+  auto fill_screen(const base::xtloader::XTLoadInfo::Framebuffer &screen, const Color &color) -> void;
+} // namespace nos::xtloader

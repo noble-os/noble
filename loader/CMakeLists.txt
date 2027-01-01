@@ -17,6 +17,5 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(GNUInstallDirs)
 
 find_package(nos-base REQUIRED)
-find_package(nos-hal REQUIRED)
 
 add_subdirectory(src/)
