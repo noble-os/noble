@@ -23,7 +23,6 @@ import auxid;
 #include <base/xtloader.hpp>
 #include <auxid/bytes.hpp>
 #include <auxid/macros.hpp>
-#include <base/print.hpp>
 #include <base/framebuffer.hpp>
 #include <efi/device.hpp>
 #include <efi/memory_map.hpp>
@@ -329,25 +328,6 @@ private:
     AU_UNSAFE efi::g_st->con_out->clear_screen(efi::g_st->con_out);
   }
 
-  auto print_memory_map(const efi::MemoryMap &map) -> void
-  {
-    for (efi::Size i = 0; i < map.count(); ++i)
-    {
-      const auto descriptor = map.at(i);
-      if (!descriptor)
-        break;
-      base::println("Memory, Type: {}, Start: {:#x}, NumPages: {}, Attributes: {:#x}",
-                    static_cast<u32>(descriptor->type), descriptor->physical_start, descriptor->number_of_pages,
-                    descriptor->attribute);
-    }
-  }
-
-  auto print_memory_regions(std::span<const MemoryRegion> regions) -> void
-  {
-    for (const MemoryRegion &region : regions)
-      base::println("Region, Start: {:#x}, Size: {:#x}, Type: {}", region.base, region.size, to_string(region.type));
-  }
-
   // For when there is no console any more, but the screen is still there.
   [[noreturn]] auto halt_with_red_screen(base::IFramebuffer &fb) -> void
   {
@@ -373,13 +353,6 @@ private:
     Vec<MemoryRegion> regions;
     regions.resize(memory_region_capacity(memory_map, extra_regions.size()));
 
-    // Only to show them. The ones for the XT loader come from the final map.
-    print_memory_map(memory_map);
-    const auto shown_count = build_memory_regions(memory_map, extra_regions, regions);
-    if (shown_count == 0)
-      return fail(efi::EStatus::BufferTooSmall);
-    print_memory_regions(std::span<const MemoryRegion>(regions).first(shown_count));
-
     // SAFETY: all files are closed, and from here on, nothing allocates, frees, prints or returns to the firmware.
     AU_UNSAFE if (efi::exit_boot_services(memory_map).is_err()) halt_with_red_screen(fb);
 
@@ -398,13 +371,6 @@ private:
                 .height = fb.get_height(),
                 .stride = fb.get_stride(),
                 .is_bgr = fb.is_format_bgr(),
-            },
-        .memory_map =
-            {
-                .base = memory_map.address(),
-                .size = memory_map.size(),
-                .descriptor_size = memory_map.descriptor_size(),
-                .descriptor_version = memory_map.descriptor_version(),
             },
         .memory_regions =
             {

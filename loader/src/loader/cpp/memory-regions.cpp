@@ -251,36 +251,4 @@ namespace nos::loader
     regions.merge();
     return regions.count();
   }
-
-  auto to_string(EMemoryRegionType type) -> StringView AU_IN(static)
-  {
-    AU_EXAMPLE(to_string(EMemoryRegionType::Usable) == "Usable");
-
-    switch (type)
-    {
-    case EMemoryRegionType::Usable:
-      return "Usable";
-    case EMemoryRegionType::BootReclaimable:
-      return "BootReclaimable";
-    case EMemoryRegionType::LoaderReclaimable:
-      return "LoaderReclaimable";
-    case EMemoryRegionType::XTLoader:
-      return "XTLoader";
-    case EMemoryRegionType::AcpiReclaimable:
-      return "AcpiReclaimable";
-    case EMemoryRegionType::AcpiNvs:
-      return "AcpiNvs";
-    case EMemoryRegionType::FirmwareRuntime:
-      return "FirmwareRuntime";
-    case EMemoryRegionType::Framebuffer:
-      return "Framebuffer";
-    case EMemoryRegionType::Persistent:
-      return "Persistent";
-    case EMemoryRegionType::Reserved:
-      return "Reserved";
-    case EMemoryRegionType::Bad:
-      return "Bad";
-    }
-    return "Unknown";
-  }
 } // namespace nos::loader

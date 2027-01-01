@@ -116,12 +116,6 @@ namespace nos::loader::efi
     return descriptor;
   }
 
-  auto MemoryMap::address() const -> PhysicalAddress
-  {
-    // SAFETY: only the number is used. The firmware maps memory where it is.
-    AU_UNSAFE return reinterpret_cast<PhysicalAddress>(m_buffer);
-  }
-
   auto exit_boot_services(MemoryMap &map) -> EfiResult<>
   {
     // SAFETY: g_bs is null once they are gone. The caller promises that nobody needs them any more.

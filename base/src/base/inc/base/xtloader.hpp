@@ -61,17 +61,8 @@ namespace nos::base::xtloader
       bool is_bgr{};
     };
 
-    // What the firmware said about the memory when its boot services ended.
-    struct MemoryMap
-    {
-      usize base{};
-      usize size{};            // In bytes, of all descriptors together.
-      usize descriptor_size{}; // From one descriptor to the next. Can be more than the size of the struct.
-      u32 descriptor_version{};
-    };
-
-    // An array of MemoryRegion, made from the memory map. They are sorted by base and do not overlap, and neighbours of
-    // the same type are one region. What is in no region is unknown to the firmware.
+    // An array of MemoryRegion, made from the final memory map of the firmware. They are sorted by base and do not
+    // overlap, and neighbours of the same type are one region. What is in no region is unknown to the firmware.
     struct MemoryRegions
     {
       usize base{};
@@ -79,7 +70,6 @@ namespace nos::base::xtloader
     };
 
     Framebuffer framebuffer{};
-    MemoryMap memory_map{};
     MemoryRegions memory_regions{};
   };
 

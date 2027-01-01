@@ -39,6 +39,4 @@ namespace nos::loader
   // there is no room. Neither allocates nor prints, so it also works without the boot services.
   auto build_memory_regions(const efi::MemoryMap &map, std::span<const MemoryRegion> extra,
                             std::span<MemoryRegion> into) -> usize;
-
-  auto to_string(EMemoryRegionType type) -> StringView AU_IN(static);
 } // namespace nos::loader

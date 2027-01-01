@@ -25,7 +25,7 @@ import auxid;
 namespace nos::loader::efi
 {
   // The memory map of the firmware, in a buffer that is freed with this, unless the boot services have ended by then.
-  // After that, the buffer stays for whoever runs next.
+  // After that, nothing can free it.
   class AU_TRUSTED("owns the buffer, and only reads the part of it that the firmware filled") MemoryMap final
   {
 public:
@@ -49,25 +49,6 @@ public:
 
     // A copy of one descriptor. None if there are not that many.
     [[nodiscard]] auto at(Size index) const -> Option<MemoryDescriptor>;
-
-    [[nodiscard]] auto address() const -> PhysicalAddress;
-
-    // In bytes, of all descriptors together.
-    [[nodiscard]] auto size() const -> Size
-    {
-      return m_size;
-    }
-
-    // How many bytes one descriptor is after the other. Can be more than sizeof(MemoryDescriptor).
-    [[nodiscard]] auto descriptor_size() const -> Size
-    {
-      return m_descriptor_size;
-    }
-
-    [[nodiscard]] auto descriptor_version() const -> u32
-    {
-      return m_descriptor_version;
-    }
 
     // What exit_boot_services() wants, to know that the map is still the current one.
     [[nodiscard]] auto key() const -> Size
