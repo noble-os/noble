@@ -173,12 +173,6 @@ namespace nos::xt::acpi
     return count_entries(header.length, sizeof(Mcfg), sizeof(McfgEntry));
   }
 
-  auto Mcfg::entry(usize index) const -> McfgEntry
-  {
-    // SAFETY: the caller promises that the entry is in the table.
-    AU_UNSAFE return entries[index];
-  }
-
   auto find_table(u64 rsdp, const char (&signature)[5]) -> u64
   {
     // SAFETY: the caller promises the tables. Each one is only used after its checksum was right.
@@ -207,6 +201,19 @@ namespace nos::xt::acpi
       }
     }
     return 0;
+  }
+
+  auto find_mcfg_entries(u64 rsdp) -> std::span<const McfgEntry> AU_IN(static)
+  {
+    // SAFETY: the caller promises the tables, and a table with this signature is an Mcfg.
+    AU_UNSAFE
+    {
+      const u64 address = find_table(rsdp, SIG_MCFG);
+      if (address == 0)
+        return {};
+      const auto &mcfg = *reinterpret_cast<const Mcfg *>(address);
+      return {mcfg.entries, mcfg.entry_count()};
+    }
   }
 
   auto find_pl011(u64 rsdp) -> u64

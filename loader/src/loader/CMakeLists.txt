@@ -23,9 +23,14 @@ set_target_properties(nos-loader PROPERTIES
   SUFFIX ".EFI"
 )
 
+# The code for the ACPI tables belongs to the kernel project. It needs nothing else of it.
+cmake_path(SET ACPI_DIR NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../../../kernel/src/acpi")
+
 target_sources(nos-loader
   PRIVATE
+    ${ACPI_DIR}/imp/cpp/acpi.cpp
     cpp/main.cpp
+    cpp/acpi-check.cpp
     cpp/cpu-check.cpp
     cpp/fs.cpp
     cpp/memory-regions.cpp
@@ -35,6 +40,7 @@ target_sources(nos-loader
 target_include_directories(nos-loader
   PRIVATE
     hpp
+    ${ACPI_DIR}/inc
 )
 
 target_compile_definitions(nos-loader

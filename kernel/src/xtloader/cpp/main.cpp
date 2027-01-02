@@ -19,6 +19,7 @@ import auxid;
 
 #include <acpi.hpp>
 #include <address-space.hpp>
+#include <aml.hpp>
 #include <auxid/macros.hpp>
 #include <base/print.hpp>
 #include <base/xtloader.hpp>
@@ -40,6 +41,24 @@ namespace nos::xtloader
   using base::xtloader::XTLoadInfo;
 
   constexpr u64 TRAP_STACK_PAGE_COUNT = 4;
+
+  // Must not allocate, as the heap may be what is broken.
+  auto on_trap(const hal::trap::TrapInfo &info) -> void
+  {
+    base::write("\n[EXCEPTION]: ");
+    base::write(info.name);
+    base::write("\n    vector  ");
+    base::write_hex(info.vector);
+    base::write("\n    code    ");
+    base::write_hex(info.code);
+    base::write("\n    pc      ");
+    base::write_hex(info.pc);
+    base::write("\n    sp      ");
+    base::write_hex(info.sp);
+    base::write("\n    address ");
+    base::write_hex(info.address);
+    base::write("\n");
+  }
 
   auto memory_regions(const XTLoadInfo &load_info) -> std::span<const MemoryRegion> AU_IN(static)
   {
@@ -66,9 +85,24 @@ namespace nos::xtloader
 
     fill_screen(load_info.framebuffer, {});
 
+    // SAFETY: the loader passes the RSDP of the firmware. Its tables are mapped for good, and this only runs once.
+    AU_UNSAFE
+    {
+      if (xt::acpi::start_aml(load_info.acpi_rsdp, platform::map_registers).is_err())
+      {
+        base::println("[XTLOADER]: could not start ACPI");
+        hal::cpu::halt();
+      }
+    }
+    base::println("[XTLOADER]: ACPI knows {} devices", xt::acpi::device_count());
+
+    // SAFETY: as above.
+    AU_UNSAFE const auto mcfg_entries = xt::acpi::find_mcfg_entries(load_info.acpi_rsdp);
+
+    // boot_check.sh waits for this line.
     base::println("[XTLOADER]: bootstrap successful.");
 
-    on_startup(load_info.acpi_rsdp);
+    on_startup(mcfg_entries);
 
     hal::cpu::halt();
   }

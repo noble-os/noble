@@ -21,6 +21,8 @@ import auxid;
 
 #include <auxid/macros.hpp>
 
+#include <span>
+
 namespace nos::xt::acpi
 {
 
@@ -395,10 +397,6 @@ private:
     McfgEntry entries[];
 
     [[nodiscard]] auto entry_count() const -> usize;
-
-    AU_NEEDS_TRUSTED(
-        "index is below entry_count(), and the whole table is in memory, with all the bytes that its header says")
-    [[nodiscard]] auto entry(usize index) const -> McfgEntry;
   };
 
   static_assert(sizeof(Rsdp) == 36);
@@ -432,6 +430,11 @@ private:
   // The address of the first table with this signature that is not damaged. 0 if there is none.
   AU_NEEDS_TRUSTED("rsdp is 0 or the address of the RSDP of the firmware, and its tables are mapped where they are")
   [[nodiscard]] auto find_table(u64 rsdp, const char (&signature)[5]) -> u64;
+
+  // Where the configuration space of the PCI devices is in memory. Empty if the firmware does not say it, but the UEFI
+  // loader does not start anything on such a computer.
+  AU_NEEDS_TRUSTED("rsdp is 0 or the address of the RSDP of the firmware, and its tables stay mapped where they are")
+  [[nodiscard]] auto find_mcfg_entries(u64 rsdp) -> std::span<const McfgEntry> AU_IN(static);
 
   // The address of the registers of the serial port that the firmware uses. 0 if it has none that works like a PL011.
   AU_NEEDS_TRUSTED("rsdp is 0 or the address of the RSDP of the firmware, and its tables are mapped where they are")

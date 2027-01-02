@@ -19,13 +19,15 @@
 
 import auxid;
 
-#include <hal/trap.hpp>
+#include <acpi.hpp>
+
+#include <span>
 
 namespace nos::xtloader
 {
   using namespace au;
 
-  auto on_trap(const hal::trap::TrapInfo &info) -> void;
-
-  auto on_startup(u64 acpi_rsdp) -> void;
+  // Loads XT. The platform is ready: memory, page tables, exceptions, the console and ACPI. The entries say where the
+  // configuration space of the PCI devices is. There is at least one, as the UEFI loader checks.
+  auto on_startup(std::span<const xt::acpi::McfgEntry> mcfg_entries) -> void;
 } // namespace nos::xtloader

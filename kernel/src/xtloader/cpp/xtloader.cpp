@@ -19,43 +19,9 @@ import auxid;
 
 #include <xtloader.hpp>
 
-#include <aml.hpp>
-#include <auxid/macros.hpp>
-#include <base/print.hpp>
-#include <platform.hpp>
-
 namespace nos::xtloader
 {
-  // Must not allocate, as the heap may be what is broken.
-  auto on_trap(const hal::trap::TrapInfo &info) -> void
+  auto on_startup(std::span<const xt::acpi::McfgEntry>) -> void
   {
-    base::write("\n[EXCEPTION]: ");
-    base::write(info.name);
-    base::write("\n    vector  ");
-    base::write_hex(info.vector);
-    base::write("\n    code    ");
-    base::write_hex(info.code);
-    base::write("\n    pc      ");
-    base::write_hex(info.pc);
-    base::write("\n    sp      ");
-    base::write_hex(info.sp);
-    base::write("\n    address ");
-    base::write_hex(info.address);
-    base::write("\n");
-  }
-
-  auto on_startup(u64 acpi_rsdp) -> void
-  {
-    if (acpi_rsdp == 0)
-    {
-      base::println("[XTLOADER]: the firmware has no ACPI");
-      return;
-    }
-    // SAFETY: the loader passes what the firmware said. Its tables are mapped, and this only runs once.
-    AU_UNSAFE const auto started = xt::acpi::start_aml(acpi_rsdp, platform::map_registers);
-    if (started.is_err())
-      base::println("[XTLOADER]: could not start ACPI");
-    else
-      base::println("[XTLOADER]: ACPI knows {} devices", xt::acpi::device_count());
   }
 } // namespace nos::xtloader

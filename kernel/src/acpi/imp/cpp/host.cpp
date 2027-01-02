@@ -42,12 +42,6 @@ namespace nos::xt::acpi
 
     // The configuration space of a function of a PCI device.
     constexpr u64 PCI_SPACE_SIZE = 4096;
-    constexpr u64 PCI_OLD_SPACE_SIZE = 256;
-
-    // The old way to get there, for a PC without an MCFG table.
-    constexpr u16 PCI_ADDRESS_PORT = 0xcf8;
-    constexpr u16 PCI_DATA_PORT = 0xcfc;
-    constexpr u64 PCI_ADDRESS_ENABLE = 0x80000000;
 
     struct Host
     {
@@ -114,49 +108,37 @@ namespace nos::xt::acpi
     // Where the configuration space of this function is in memory. 0 if it is not.
     auto find_pci_space(const uacpi_pci_address &address) -> u64
     {
-      // SAFETY: start_aml() got the RSDP with its tables, and a table with this signature is an Mcfg.
-      AU_UNSAFE
-      {
-        const u64 table = find_table(host().rsdp, SIG_MCFG);
-        if (table == 0)
-          return 0;
-        const auto &mcfg = *reinterpret_cast<const Mcfg *>(table);
-        for (usize i = 0; i < mcfg.entry_count(); ++i)
-        {
-          const McfgEntry entry = mcfg.entry(i);
-          if (entry.pci_segment_group == address.segment && entry.start_bus <= address.bus &&
-              address.bus <= entry.end_bus)
-            return entry.base_address +
-                   ((u64{address.bus} << 20) | (u64{address.device} << 15) | (u64{address.function} << 12));
-        }
-      }
+      // SAFETY: start_aml() got the RSDP with its tables.
+      AU_UNSAFE const auto entries = find_mcfg_entries(host().rsdp);
+      for (const McfgEntry &entry : entries)
+        if (entry.pci_segment_group == address.segment && entry.start_bus <= address.bus &&
+            address.bus <= entry.end_bus)
+          return entry.base_address +
+                 ((u64{address.bus} << 20) | (u64{address.device} << 15) | (u64{address.function} << 12));
       return 0;
     }
 
-    // A handle for a PCI device is the address of its space, or if this bit is set, what its address port needs.
-    constexpr u64 PCI_USES_PORTS = 1;
+    // The address of a register of a PCI device. 0 if it has none there. The handle is the address of its space.
+    AU_NEEDS_TRUSTED("device is from uacpi_kernel_pci_device_open()")
+
+    auto pci_register(uacpi_handle device, u64 offset, u64 size) -> u64
+    {
+      // SAFETY: a handle is only a number.
+      AU_UNSAFE const u64 space = to_number(device);
+      return offset % size == 0 && offset < PCI_SPACE_SIZE ? space + offset : 0;
+    }
 
     template<typename T>
     AU_NEEDS_TRUSTED("device is from uacpi_kernel_pci_device_open(), and value can be written")
     auto read_pci(uacpi_handle device, u64 offset, T *value) -> uacpi_status
     {
-      // SAFETY: a handle is only a number.
-      AU_UNSAFE const u64 space = to_number(device);
-      const bool uses_ports = (space & PCI_USES_PORTS) != 0;
-      if (offset % sizeof(T) != 0 || offset >= (uses_ports ? PCI_OLD_SPACE_SIZE : PCI_SPACE_SIZE))
-        return UACPI_STATUS_INVALID_ARGUMENT;
-      // SAFETY: the offset is inside of the space of the device, which is mapped or reached with the two ports.
+      // SAFETY: the register is inside of the space of the device, which is mapped.
       AU_UNSAFE
       {
-        if (uses_ports)
-        {
-          hal::port::write<u32>(PCI_ADDRESS_PORT, static_cast<u32>((space & ~PCI_USES_PORTS) | (offset & ~u64{3})));
-          *value = hal::port::read<T>(static_cast<u16>(PCI_DATA_PORT + (offset & 3)));
-        }
-        else
-        {
-          *value = *reinterpret_cast<const volatile T *>(space + offset);
-        }
+        const u64 address = pci_register(device, offset, sizeof(T));
+        if (address == 0)
+          return UACPI_STATUS_INVALID_ARGUMENT;
+        *value = *reinterpret_cast<const volatile T *>(address);
       }
       return UACPI_STATUS_OK;
     }
@@ -165,23 +147,13 @@ namespace nos::xt::acpi
     AU_NEEDS_TRUSTED("device is from uacpi_kernel_pci_device_open(), and may get this value")
     auto write_pci(uacpi_handle device, u64 offset, T value) -> uacpi_status
     {
-      // SAFETY: a handle is only a number.
-      AU_UNSAFE const u64 space = to_number(device);
-      const bool uses_ports = (space & PCI_USES_PORTS) != 0;
-      if (offset % sizeof(T) != 0 || offset >= (uses_ports ? PCI_OLD_SPACE_SIZE : PCI_SPACE_SIZE))
-        return UACPI_STATUS_INVALID_ARGUMENT;
       // SAFETY: as in read_pci(), and the caller promises the value.
       AU_UNSAFE
       {
-        if (uses_ports)
-        {
-          hal::port::write<u32>(PCI_ADDRESS_PORT, static_cast<u32>((space & ~PCI_USES_PORTS) | (offset & ~u64{3})));
-          hal::port::write<T>(static_cast<u16>(PCI_DATA_PORT + (offset & 3)), value);
-        }
-        else
-        {
-          *reinterpret_cast<volatile T *>(space + offset) = value;
-        }
+        const u64 address = pci_register(device, offset, sizeof(T));
+        if (address == 0)
+          return UACPI_STATUS_INVALID_ARGUMENT;
+        *reinterpret_cast<volatile T *>(address) = value;
       }
       return UACPI_STATUS_OK;
     }
@@ -270,21 +242,11 @@ extern "C"
 
   uacpi_status uacpi_kernel_pci_device_open(uacpi_pci_address address, uacpi_handle *device)
   {
-    u64 space = find_pci_space(address);
-    if (space != 0)
-    {
-      if (!map(space, PCI_SPACE_SIZE))
-        return UACPI_STATUS_MAPPING_FAILED;
-    }
-    else if (hal::port::EXIST && address.segment == 0)
-    {
-      space = PCI_ADDRESS_ENABLE | (u64{address.bus} << 16) | (u64{address.device} << 11) |
-              (u64{address.function} << 8) | PCI_USES_PORTS;
-    }
-    else
-    {
+    const u64 space = find_pci_space(address);
+    if (space == 0)
       return UACPI_STATUS_NOT_FOUND;
-    }
+    if (!map(space, PCI_SPACE_SIZE))
+      return UACPI_STATUS_MAPPING_FAILED;
     // SAFETY: uACPI passes where to put it.
     AU_UNSAFE *device = to_handle(space);
     return UACPI_STATUS_OK;

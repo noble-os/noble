@@ -17,6 +17,7 @@
 
 import auxid;
 
+#include <acpi-check.hpp>
 #include <fs.hpp>
 #include <base/base.hpp>
 #include <base/pe.hpp>
@@ -336,7 +337,7 @@ private:
   }
 
   // Ends the boot services, and jumps to the XT loader. Only returns if that fails before they end.
-  auto start_xt_loader(const LoadedImage &image, base::IFramebuffer &fb) -> efi::EfiResult<>
+  auto start_xt_loader(const LoadedImage &image, base::IFramebuffer &fb, u64 acpi_rsdp) -> efi::EfiResult<>
   {
     // SAFETY: only the number is used.
     AU_UNSAFE const auto fb_address = reinterpret_cast<usize>(fb.get_memory());
@@ -348,10 +349,6 @@ private:
          .type = EMemoryRegionType::Framebuffer},
         {.base = image.base, .size = image.size, .type = EMemoryRegionType::XTLoader},
     }};
-
-    u64 acpi_rsdp = efi::find_configuration_table(efi::ACPI_20_TABLE_GUID);
-    if (acpi_rsdp == 0)
-      acpi_rsdp = efi::find_configuration_table(efi::ACPI_TABLE_GUID);
 
     AU_TRY_VAR(memory_map, efi::MemoryMap::read());
     Vec<MemoryRegion> regions;
@@ -400,6 +397,10 @@ private:
         panic(result.err().c_str());
     }
 
+    const auto acpi_rsdp = check_acpi();
+    if (acpi_rsdp.is_err())
+      panic(acpi_rsdp.err().c_str());
+
     auto fb = get_framebuffer();
     if (fb == nullptr)
       panic("failed to find a suitable GOP.");
@@ -420,7 +421,7 @@ private:
     }
 
     AU_TRY_VAR(xt_loader, load_pe(xt_loader_data));
-    return start_xt_loader(xt_loader, *fb);
+    return start_xt_loader(xt_loader, *fb, acpi_rsdp.unwrap());
   }
 } // namespace nos::loader
 
