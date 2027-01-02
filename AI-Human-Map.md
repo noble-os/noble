@@ -9,8 +9,8 @@ Who wrote the code in this repository: Claude and IASoft Engineers. How it's mea
 | Area | Lines | Claude | IASoft Engineers | Mostly |
 | --- | --- | --- | --- | --- |
 | base | 1,589 | 24.4% | 75.6% | IASoft Engineers |
-| loader | 2,714 | 41.1% | 58.9% | Mixed: IASoft Engineers, Claude |
-| kernel | 3,869 | 85.9% | 14.1% | Claude |
+| loader | 2,787 | 42.6% | 57.4% | Mixed: IASoft Engineers, Claude |
+| kernel | 3,841 | 86.4% | 13.6% | Claude |
 | cmake | 102 | 18.6% | 81.4% | IASoft Engineers |
 | tools | 1,321 | 86.5% | 13.5% | Claude |
 | .github | 103 | 100.0% | 0.0% | Claude |
