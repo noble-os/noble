@@ -4,6 +4,7 @@
 # NobleOS - Copyright (C) 2026 IASoft PVT LTD <contact@iasoft.dev>
 
 # Boots out/<arch>/dist/nobleos.img in QEMU and waits for the XT loader to print MARKER on the serial port.
+# Fails right away if it reports a crash instead.
 #
 # usage: boot_check.sh <amd64|arm64> [timeout-seconds]
 #
@@ -19,6 +20,7 @@ IMAGE="$ROOT_DIR/out/$ARCH/dist/nobleos.img"
 WORK_DIR="$ROOT_DIR/out/$ARCH/boot-check"
 SERIAL_LOG="$WORK_DIR/serial.log"
 MARKER=$'[XTLOADER]: bootstrap successful.\r\n'
+CRASH_MARKERS=('[PANIC]: ' '[EXCEPTION]: ' '[XTLOADER]: could not')
 
 first_existing() {
   for f in "$@"; do
@@ -87,11 +89,17 @@ QEMU_PID=$!
 trap 'kill "$QEMU_PID" 2>/dev/null || true' EXIT
 
 found=0
+crashed=0
 for ((i = 0; i < TIMEOUT; i++)); do
   # grep splits patterns on newlines, so match the exact bytes (CR LF included) in python.
   if python3 -c 'import sys; sys.exit(sys.argv[2].encode() not in open(sys.argv[1], "rb").read())' \
       "$SERIAL_LOG" "$MARKER"; then
     found=1
+    break
+  fi
+  if grep -qaF "${CRASH_MARKERS[@]/#/-e}" "$SERIAL_LOG"; then
+    crashed=1
+    sleep 2 # Lets the rest of the report arrive.
     break
   fi
   if ! kill -0 "$QEMU_PID" 2>/dev/null; then
@@ -109,6 +117,10 @@ echo "---------------------------------------"
 if [[ "$found" == 1 ]]; then
   echo "PASS: $ARCH bootstrapped the XT loader"
   exit 0
+fi
+if [[ "$crashed" == 1 ]]; then
+  echo "FAIL: $ARCH crashed; see the serial output above" >&2
+  exit 1
 fi
 echo "FAIL: $ARCH did not bootstrap the XT loader within ${TIMEOUT}s" >&2
 exit 1

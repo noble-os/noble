@@ -143,7 +143,7 @@ extern "C" void xt_loader_main(nos::base::xtloader::XTLoadInfo &load_info)
   if (nos::xtloader::set_up(load_info).is_err())
   {
     nos::xtloader::fill_screen(load_info.framebuffer, nos::xtloader::SETUP_FAILED);
-    nos::base::write("XT loader: could not set up the address space\n");
+    nos::base::write("[XTLOADER]: could not set up the address space\n");
   }
   nos::hal::cpu::halt();
 }
