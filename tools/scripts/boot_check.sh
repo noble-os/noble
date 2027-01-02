@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # NobleOS - Copyright (C) 2026 IASoft PVT LTD <contact@iasoft.dev>
 
-# Boots out/<arch>/dist/nobleos.img in QEMU and waits for "L2 SUCCESS\r\n" on the serial port.
+# Boots out/<arch>/dist/nobleos.img in QEMU and waits for the XT loader to print MARKER on the serial port.
 #
 # usage: boot_check.sh <amd64|arm64> [timeout-seconds]
 #
@@ -18,7 +18,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 IMAGE="$ROOT_DIR/out/$ARCH/dist/nobleos.img"
 WORK_DIR="$ROOT_DIR/out/$ARCH/boot-check"
 SERIAL_LOG="$WORK_DIR/serial.log"
-MARKER=$'L2 SUCCESS\r\n'
+MARKER=$'[XTLOADER]: bootstrap successful.\r\n'
 
 first_existing() {
   for f in "$@"; do
@@ -107,8 +107,8 @@ echo
 echo "---------------------------------------"
 
 if [[ "$found" == 1 ]]; then
-  echo "PASS: $ARCH reached L2 SUCCESS"
+  echo "PASS: $ARCH bootstrapped the XT loader"
   exit 0
 fi
-echo "FAIL: $ARCH did not print L2 SUCCESS within ${TIMEOUT}s" >&2
+echo "FAIL: $ARCH did not bootstrap the XT loader within ${TIMEOUT}s" >&2
 exit 1

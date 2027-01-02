@@ -37,7 +37,6 @@ namespace nos::xtloader
   using base::xtloader::MemoryRegion;
   using base::xtloader::XTLoadInfo;
 
-  constexpr Color GREEN{.blue = 0, .green = 200, .red = 10};
   constexpr Color SETUP_FAILED{.blue = 0, .green = 0, .red = 200};
   constexpr Color EXCEPTION{.blue = 200, .green = 0, .red = 0};
 
@@ -86,11 +85,13 @@ namespace nos::xtloader
 
     for (const MemoryRegion &region : memory_regions(load_info))
       if (region.type == EMemoryRegionType::XTLoader)
-        base::println("XT loader: running at {:#x}", region.base); // To find the function of an exception.
-    base::println("XT loader: {} MiB of memory are free",
+        base::println("[XTLOADER]: running at {:#x}", region.base); // To find the function of an exception.
+    base::println("[XTLOADER]: {} MiB of memory are free",
                   platform::memory().free_page_count() * hal::PAGE_SIZE / (1024 * 1024));
 
-    fill_rect(load_info.framebuffer, 200, 200, 250, 100, GREEN);
+    fill_screen(load_info.framebuffer, {});
+
+    base::println("[XTLOADER]: bootstrap successful.");
 
     hal::cpu::halt();
   }
