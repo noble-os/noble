@@ -13,7 +13,7 @@ Who wrote the code in this repository: Claude and IASoft Engineers. How it's mea
 | kernel | 2,457 | 91.9% | 8.1% | Claude |
 | cmake | 102 | 18.6% | 81.4% | IASoft Engineers |
 | tools | 1,309 | 86.4% | 13.6% | Claude |
-| .github | 105 | 100.0% | 0.0% | Claude |
+| .github | 103 | 100.0% | 0.0% | Claude |
 | os | 87 | 0.0% | 100.0% | IASoft Engineers |
 | Root files | 248 | 45.6% | 54.4% | Mixed: IASoft Engineers, Claude |
 | Other | 8 | 0.0% | 100.0% | IASoft Engineers |
