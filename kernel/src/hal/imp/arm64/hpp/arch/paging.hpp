@@ -88,4 +88,14 @@ namespace nos::hal::arch
            (access.write ? 0 : ENTRY_READ_ONLY) | (access.execute ? 0 : ENTRY_NO_KERNEL_EXECUTE) |
            (is_last_level ? ENTRY_TABLE_OR_PAGE : 0);
   }
+
+  // Waits until the processor sees new entries.
+  inline auto finish_entries() -> void
+  {
+    // SAFETY: only waits.
+    AU_UNSAFE
+    {
+      __asm__ volatile("dsb ishst\n\tisb" : : : "memory");
+    }
+  }
 } // namespace nos::hal::arch

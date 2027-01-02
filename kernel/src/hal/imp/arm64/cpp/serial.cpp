@@ -20,7 +20,6 @@ import auxid;
 #include <hal/serial.hpp>
 
 #include <auxid/macros.hpp>
-#include <base/acpi.hpp>
 #include <hal/paging.hpp>
 
 namespace nos::hal
@@ -60,23 +59,9 @@ namespace nos::hal
     }
   } // namespace
 
-  auto SerialPort::open(u64 acpi_rsdp) -> SerialPort
+  auto SerialPort::open(u64 pl011) -> SerialPort
   {
-    // SAFETY: the caller promises the tables, and a table with this signature is an Spcr.
-    AU_UNSAFE
-    {
-      const u64 address = base::find_acpi_table(acpi_rsdp, base::SIG_SPCR);
-      if (address == 0)
-        return {};
-      const auto &spcr = *reinterpret_cast<const base::Spcr *>(address);
-      const auto type = spcr.interface_type;
-      if (spcr.header.length < sizeof(base::Spcr) ||
-          spcr.base_address.address_space_id != base::EAddressSpace::SystemMemory ||
-          (type != base::ESerialInterface::Pl011 && type != base::ESerialInterface::Sbsa32Bit &&
-           type != base::ESerialInterface::Sbsa))
-        return {};
-      return SerialPort(spcr.base_address.address);
-    }
+    return SerialPort(pl011);
   }
 
   auto SerialPort::register_page() const -> u64
@@ -88,7 +73,7 @@ namespace nos::hal
   {
     if (!is_open())
       return;
-    // SAFETY: the firmware said that the port is there, and it is mapped as register_page() asks for.
+    // SAFETY: open() got the address of the port, and it is mapped as register_page() asks for.
     AU_UNSAFE
     {
       for (u32 i = 0; i < MAX_WAIT && (read_register(m_address + FLAGS) & FLAG_FULL) != 0; ++i)

@@ -157,6 +157,7 @@ namespace nos::hal
       physical_address += entry_size(leaf);
       size -= entry_size(leaf);
     }
+    arch::finish_entries();
     return {};
   }
 } // namespace nos::hal

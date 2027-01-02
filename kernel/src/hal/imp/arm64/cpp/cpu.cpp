@@ -35,6 +35,8 @@ namespace nos::hal::cpu
 
     constexpr u64 SWITCH_CODE_SIZE = 1024;
 
+    constexpr u64 MAX_FREQUENCY = 1000000000;
+
     auto translation_control() -> u64
     {
       u64 features = 0;
@@ -166,6 +168,17 @@ namespace nos::hal::cpu
       __asm__ volatile("mrs %0, cntvct_el0" : "=r"(value));
     }
     return value;
+  }
+
+  auto cycle_frequency() -> u64
+  {
+    u64 value = 0;
+    // SAFETY: only reads a register.
+    AU_UNSAFE
+    {
+      __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(value));
+    }
+    return value == 0 ? MAX_FREQUENCY : value;
   }
 
   auto flush_data_cache(u64 address, u64 size) -> void

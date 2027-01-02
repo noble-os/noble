@@ -20,6 +20,7 @@
 import auxid;
 
 #include <auxid/macros.hpp>
+#include <hal/paging.hpp>
 #include <hal/serial.hpp>
 #include <memory-manager.hpp>
 
@@ -32,4 +33,11 @@ namespace nos::xtloader::platform
 
   // From now on, all that is printed goes to this port.
   auto set_console(const hal::SerialPort &port) -> void;
+
+  // The page tables that map_registers() changes.
+  auto set_page_tables(const hal::PageTables &tables) -> void;
+
+  // Makes memory usable at its physical address. What is not mapped yet becomes uncached, as it can be the registers of
+  // a device. False if that is not possible, as for the first page.
+  [[nodiscard]] auto map_registers(u64 address, u64 size) -> bool;
 } // namespace nos::xtloader::platform

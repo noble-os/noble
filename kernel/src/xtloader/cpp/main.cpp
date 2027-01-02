@@ -17,6 +17,7 @@
 
 import auxid;
 
+#include <acpi.hpp>
 #include <address-space.hpp>
 #include <auxid/macros.hpp>
 #include <base/print.hpp>
@@ -84,7 +85,7 @@ namespace nos::xtloader
     platform::install();
 
     // SAFETY: the loader passes what the firmware said, which has the tables mapped. It does not use the port any more.
-    AU_UNSAFE const auto console = hal::SerialPort::open(load_info.acpi_rsdp);
+    AU_UNSAFE const auto console = hal::SerialPort::open(xt::acpi::find_pl011(load_info.acpi_rsdp));
     platform::set_console(console);
 
     // First, so that a mistake in the rest is seen.
@@ -102,6 +103,7 @@ namespace nos::xtloader
     if (const u64 page = console.register_page(); page != 0)
       AU_TRY_DISCARD(tables.map(memory, page, page, hal::PAGE_SIZE, {.write = true, .cache = hal::ECache::Uncached}));
     const u64 stack_top = AU_TRY(map_stack(tables, memory));
+    platform::set_page_tables(tables);
 
     // SAFETY: the screen is mapped. map_memory() maps this program where it is, and the stack was just allocated.
     AU_UNSAFE

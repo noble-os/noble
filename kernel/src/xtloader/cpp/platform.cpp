@@ -31,6 +31,8 @@ namespace nos::xtloader::platform
     AU_UNSAFE constinit MemoryManager g_memory{};
     // SAFETY: as above.
     AU_UNSAFE constinit hal::SerialPort g_console{};
+    // SAFETY: as above.
+    AU_UNSAFE constinit Option<hal::PageTables> g_page_tables{};
 
     struct XTLoaderPlatform
     {
@@ -93,6 +95,41 @@ namespace nos::xtloader::platform
   {
     // SAFETY: nothing prints meanwhile.
     AU_UNSAFE g_console = port;
+  }
+
+  auto set_page_tables(const hal::PageTables &tables) -> void
+  {
+    // SAFETY: nothing maps meanwhile.
+    AU_UNSAFE g_page_tables = tables;
+  }
+
+  auto map_registers(u64 address, u64 size) -> bool
+  {
+    AU_ENSURES(mapped, !mapped || size == 0 || address >= hal::PAGE_SIZE);
+
+    if (size == 0)
+      return true;
+    const u64 last = address + (size - 1);
+    if (address < hal::PAGE_SIZE || last < address)
+      return false;
+
+    // SAFETY: as above, so nothing else maps meanwhile.
+    AU_UNSAFE
+    {
+      if (!g_page_tables)
+        return false;
+      // One by one, as some of them can be mapped.
+      const u64 count = last / hal::PAGE_SIZE - address / hal::PAGE_SIZE + 1;
+      for (u64 i = 0; i < count; ++i)
+      {
+        const u64 page = (address / hal::PAGE_SIZE + i) * hal::PAGE_SIZE;
+        const auto result =
+            g_page_tables->map(memory(), page, page, hal::PAGE_SIZE, {.write = true, .cache = hal::ECache::Uncached});
+        if (result.is_err() && result.unwrap_err() != hal::EMapError::AlreadyMapped)
+          return false;
+      }
+    }
+    return true;
   }
 } // namespace nos::xtloader::platform
 

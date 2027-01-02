@@ -25,17 +25,17 @@ namespace nos::hal
 {
   using namespace au;
 
-  // The first serial port: COM1 on amd64. On arm64, the one that the firmware uses, which has to be a PL011 or work
-  // like one. Without a port, everything that is written to it is lost.
+  // A serial port: COM1 on amd64, and a PL011 or one that works like it on arm64. Without a port, everything that is
+  // written to it is lost.
   class SerialPort final
   {
 public:
     constexpr SerialPort() = default;
 
-    // Finds the port, and sets it up: 115200 baud on amd64, and as the firmware left it on arm64.
-    AU_NEEDS_TRUSTED(
-        "acpi_rsdp is 0 or the address of the RSDP, whose tables are mapped, and nobody else uses the port")
-    [[nodiscard]] static auto open(u64 acpi_rsdp) -> SerialPort;
+    // Sets the port up: 115200 baud on amd64, and as the firmware left it on arm64. Only arm64 needs to know where its
+    // registers are.
+    AU_NEEDS_TRUSTED("pl011 is 0 or the address of its registers, and nobody else uses the port")
+    [[nodiscard]] static auto open(u64 pl011) -> SerialPort;
 
     [[nodiscard]] constexpr auto is_open() const -> bool
     {

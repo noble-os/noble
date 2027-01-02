@@ -72,7 +72,7 @@ public:
 
     [[nodiscard]] static auto create(IFrameSource &frames) -> ResultT<PageTables, EMapError>;
 
-    // Maps with the largest pages that fit. If it fails, a part may be mapped.
+    // Maps with the largest pages that fit. If it fails, a part may be mapped. Also works while the tables are in use.
     [[nodiscard]] auto map(IFrameSource &frames, u64 virtual_address, u64 physical_address, u64 size,
                            const PageAccess &access) -> ResultT<void, EMapError>;
 

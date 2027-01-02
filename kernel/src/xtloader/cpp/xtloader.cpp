@@ -15,10 +15,14 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-#include <xtloader.hpp>
-#include <base/print.hpp>
-
 import auxid;
+
+#include <xtloader.hpp>
+
+#include <aml.hpp>
+#include <auxid/macros.hpp>
+#include <base/print.hpp>
+#include <platform.hpp>
 
 namespace nos::xtloader
 {
@@ -42,6 +46,16 @@ namespace nos::xtloader
 
   auto on_startup(u64 acpi_rsdp) -> void
   {
-    base::println("ACPI {}", acpi_rsdp);
+    if (acpi_rsdp == 0)
+    {
+      base::println("[XTLOADER]: the firmware has no ACPI");
+      return;
+    }
+    // SAFETY: the loader passes what the firmware said. Its tables are mapped, and this only runs once.
+    AU_UNSAFE const auto started = xt::acpi::start_aml(acpi_rsdp, platform::map_registers);
+    if (started.is_err())
+      base::println("[XTLOADER]: could not start ACPI");
+    else
+      base::println("[XTLOADER]: ACPI knows {} devices", xt::acpi::device_count());
   }
 } // namespace nos::xtloader

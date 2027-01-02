@@ -88,4 +88,10 @@ namespace nos::hal::arch
            (access.write ? ENTRY_WRITE : 0) | (access.execute ? 0 : ENTRY_NO_EXECUTE) |
            (is_last_level ? 0 : ENTRY_LARGE);
   }
+
+  // Waits until the processor sees new entries.
+  inline auto finish_entries() -> void
+  {
+    // Nothing to do: it never keeps an entry that was not present.
+  }
 } // namespace nos::hal::arch

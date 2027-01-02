@@ -21,6 +21,7 @@ import auxid;
 
 #include <arch/paging.hpp>
 #include <auxid/macros.hpp>
+#include <hal/port.hpp>
 
 namespace nos::hal::cpu
 {
@@ -35,6 +36,61 @@ namespace nos::hal::cpu
     constexpr u64 CR4_GLOBAL_PAGES = u64{1} << 7;
     constexpr u64 CR4_PCID = u64{1} << 17;
     constexpr u64 CR4_CET = u64{1} << 23;
+
+    constexpr u64 MIN_FREQUENCY = 100000000;
+    constexpr u64 MAX_FREQUENCY = 10000000000;
+
+    // The timer that every PC has (PIT). Its channel 2 is the one of the speaker.
+    constexpr u16 TIMER_CHANNEL_2 = 0x42;
+    constexpr u16 TIMER_COMMAND = 0x43;
+    constexpr u16 TIMER_CONTROL = 0x61;
+    constexpr u8 TIMER_COUNT_DOWN_ONCE = 0xb0; // Channel 2, first the low byte and then the high one.
+    constexpr u8 CONTROL_RUN = 0x01;
+    constexpr u8 CONTROL_SPEAKER = 0x02;
+    constexpr u8 CONTROL_DONE = 0x20;
+    constexpr u64 TIMER_FREQUENCY = 1193182;
+    constexpr u16 TIMER_TICKS = 11932; // 10 ms
+    constexpr u32 TIMER_MAX_READS = 1000000;
+
+    // From the processor itself. 0 if it does not say it.
+    auto reported_frequency() -> u64
+    {
+      constexpr u32 leaf = 0x15;
+      u32 a = 0;
+      u32 b = 0;
+      u32 c = 0;
+      u32 d = 0;
+      // SAFETY: only reads what the processor says about itself.
+      AU_UNSAFE
+      {
+        __asm__ volatile("cpuid" : "=a"(a), "=b"(b), "=c"(c), "=d"(d) : "a"(0), "c"(0));
+        if (a < leaf)
+          return 0;
+        __asm__ volatile("cpuid" : "=a"(a), "=b"(b), "=c"(c), "=d"(d) : "a"(leaf), "c"(0));
+      }
+      return a == 0 ? 0 : u64{c} * b / a;
+    }
+
+    auto measured_frequency() -> u64
+    {
+      // SAFETY: nobody else uses this timer, and the speaker stays off.
+      AU_UNSAFE
+      {
+        const auto control = static_cast<u8>(port::read<u8>(TIMER_CONTROL) & ~(CONTROL_RUN | CONTROL_SPEAKER));
+        port::write<u8>(TIMER_CONTROL, control | CONTROL_RUN);
+        port::write<u8>(TIMER_COMMAND, TIMER_COUNT_DOWN_ONCE);
+        port::write<u8>(TIMER_CHANNEL_2, TIMER_TICKS & 0xff);
+        port::write<u8>(TIMER_CHANNEL_2, TIMER_TICKS >> 8);
+
+        const u64 start = cycle_count();
+        u32 reads = 0;
+        while (reads < TIMER_MAX_READS && (port::read<u8>(TIMER_CONTROL) & CONTROL_DONE) == 0)
+          ++reads;
+        const u64 cycles = cycle_count() - start;
+        port::write<u8>(TIMER_CONTROL, control);
+        return reads == TIMER_MAX_READS ? 0 : cycles * TIMER_FREQUENCY / TIMER_TICKS;
+      }
+    }
 
     AU_NEEDS_TRUSTED("the processor has this register")
 
@@ -137,6 +193,13 @@ namespace nos::hal::cpu
       __asm__ volatile("rdtsc" : "=a"(low), "=d"(high));
     }
     return (u64{high} << 32) | low;
+  }
+
+  auto cycle_frequency() -> u64
+  {
+    const u64 reported = reported_frequency();
+    const u64 frequency = reported != 0 ? reported : measured_frequency();
+    return frequency < MIN_FREQUENCY || frequency > MAX_FREQUENCY ? MAX_FREQUENCY : frequency;
   }
 
   auto flush_data_cache(u64, u64) -> void

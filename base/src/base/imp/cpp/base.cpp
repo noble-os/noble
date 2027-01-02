@@ -15,7 +15,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-#include <base/acpi.hpp>
 #include <base/base.hpp>
 #include <base/framebuffer.hpp>
 #include <base/pe.hpp>

@@ -20,6 +20,7 @@ import auxid;
 #include <hal/serial.hpp>
 
 #include <auxid/macros.hpp>
+#include <hal/port.hpp>
 
 namespace nos::hal
 {
@@ -43,30 +44,6 @@ namespace nos::hal
     constexpr u8 STATUS_CAN_WRITE = 0x20;
 
     constexpr u32 MAX_WAIT = 100000;
-
-    AU_NEEDS_TRUSTED("writing this to the port does not break anything")
-
-    auto write_port(u16 port, u8 value) -> void
-    {
-      // SAFETY: the caller promises it.
-      AU_UNSAFE
-      {
-        __asm__ volatile("outb %0, %1" : : "a"(value), "Nd"(port));
-      }
-    }
-
-    AU_NEEDS_TRUSTED("reading the port does not break anything")
-
-    auto read_port(u16 port) -> u8
-    {
-      u8 value = 0;
-      // SAFETY: the caller promises it.
-      AU_UNSAFE
-      {
-        __asm__ volatile("inb %1, %0" : "=a"(value) : "Nd"(port));
-      }
-      return value;
-    }
   } // namespace
 
   auto SerialPort::open(u64) -> SerialPort
@@ -77,17 +54,17 @@ namespace nos::hal
     {
       // If there is no port, this does not keep its value.
       constexpr u8 pattern = 0x5a;
-      write_port(COM1 + SCRATCH, pattern);
-      if (read_port(COM1 + SCRATCH) != pattern)
+      port::write<u8>(COM1 + SCRATCH, pattern);
+      if (port::read<u8>(COM1 + SCRATCH) != pattern)
         return {};
 
-      write_port(COM1 + INTERRUPT_ENABLE, 0);
-      write_port(COM1 + LINE_CONTROL, LINE_DIVISOR);
-      write_port(COM1 + DATA, 1); // 115200 / 1
-      write_port(COM1 + INTERRUPT_ENABLE, 0);
-      write_port(COM1 + LINE_CONTROL, LINE_8N1);
-      write_port(COM1 + FIFO_CONTROL, FIFO_ON_AND_EMPTY);
-      write_port(COM1 + MODEM_CONTROL, MODEM_READY);
+      port::write<u8>(COM1 + INTERRUPT_ENABLE, 0);
+      port::write<u8>(COM1 + LINE_CONTROL, LINE_DIVISOR);
+      port::write<u8>(COM1 + DATA, 1); // 115200 / 1
+      port::write<u8>(COM1 + INTERRUPT_ENABLE, 0);
+      port::write<u8>(COM1 + LINE_CONTROL, LINE_8N1);
+      port::write<u8>(COM1 + FIFO_CONTROL, FIFO_ON_AND_EMPTY);
+      port::write<u8>(COM1 + MODEM_CONTROL, MODEM_READY);
     }
     return SerialPort(COM1);
   }
@@ -104,9 +81,9 @@ namespace nos::hal
     // SAFETY: open() found the port there.
     AU_UNSAFE
     {
-      for (u32 i = 0; i < MAX_WAIT && (read_port(COM1 + LINE_STATUS) & STATUS_CAN_WRITE) == 0; ++i)
+      for (u32 i = 0; i < MAX_WAIT && (port::read<u8>(COM1 + LINE_STATUS) & STATUS_CAN_WRITE) == 0; ++i)
         __asm__ volatile("pause");
-      write_port(COM1 + DATA, byte);
+      port::write<u8>(COM1 + DATA, byte);
     }
   }
 } // namespace nos::hal

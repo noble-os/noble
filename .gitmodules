@@ -1,3 +1,6 @@
 [submodule "base/libauxid"]
 	path = base/vendor/libauxid
 	url = https://github.com/auxid-org/Auxid
+[submodule "kernel/vendor/uacpi"]
+	path = kernel/vendor/uacpi
+	url = https://github.com/uACPI/uACPI

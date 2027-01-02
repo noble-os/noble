@@ -17,8 +17,8 @@ compliance = "error"
 [libraries]
 # Checked in a project of its own, so its marks are taken as true.
 believe = ["base/vendor/libauxid/"]
-# Other people's code inside Auxid.
-exclude = ["base/vendor/libauxid/include/auxid/vendor/"]
+# Other people's code.
+exclude = ["base/vendor/libauxid/include/auxid/vendor/", "kernel/vendor/"]
 
 [build]
 # The architecture is $NOBLEOS_ARCH, or amd64. tools/scripts/build.py sets it.

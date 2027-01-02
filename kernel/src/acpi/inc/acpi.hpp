@@ -21,7 +21,7 @@ import auxid;
 
 #include <auxid/macros.hpp>
 
-namespace nos::base
+namespace nos::xt::acpi
 {
 
   using namespace au;
@@ -40,21 +40,6 @@ namespace nos::base
   inline constexpr char SIG_BGRT[] = "BGRT";
   inline constexpr char SIG_SPCR[] = "SPCR";
 
-  AU_NEEDS_TRUSTED("data has length bytes")
-
-  inline auto checksum_ok(const void *data, usize length) -> bool
-  {
-    u8 sum = 0;
-    // SAFETY: the caller promises that there are length bytes.
-    AU_UNSAFE
-    {
-      const auto *bytes = static_cast<const u8 *>(data);
-      while (length-- != 0)
-        sum = static_cast<u8>(sum + *bytes++);
-    }
-    return sum == 0;
-  }
-
   struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") Rsdp
   {
     char signature[8];
@@ -70,26 +55,10 @@ namespace nos::base
 
     static constexpr usize V1_LENGTH = 20;
 
-    auto has_xsdt() const -> bool
-    {
-      return revision >= 2 && xsdt_address != 0;
-    }
+    [[nodiscard]] auto has_xsdt() const -> bool;
 
     AU_NEEDS_TRUSTED("the whole table is in memory, with all the bytes that its header says")
-
-    auto is_valid() const -> bool
-    {
-      // SAFETY: SIG_RSDP has all characters of the signature and a zero. The caller promises the bytes of the table.
-      AU_UNSAFE
-      {
-        for (usize i = 0; i < sizeof(signature); i++)
-          if (signature[i] != SIG_RSDP[i])
-            return false;
-        if (!checksum_ok(this, V1_LENGTH))
-          return false;
-        return revision < 2 || checksum_ok(this, length);
-      }
-    }
+    [[nodiscard]] auto is_valid() const -> bool;
   };
 
   struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") SdtHeader
@@ -104,18 +73,10 @@ namespace nos::base
     u32 creator_id;
     u32 creator_revision;
 
-    auto has_signature(const char (&sig)[5]) const -> bool
-    {
-      return signature[0] == sig[0] && signature[1] == sig[1] && signature[2] == sig[2] && signature[3] == sig[3];
-    }
+    [[nodiscard]] auto has_signature(const char (&sig)[5]) const -> bool;
 
     AU_NEEDS_TRUSTED("the whole table is in memory, with all the bytes that its header says")
-
-    auto is_valid() const -> bool
-    {
-      // SAFETY: the caller promises the bytes of the table.
-      AU_UNSAFE return checksum_ok(this, length);
-    }
+    [[nodiscard]] auto is_valid() const -> bool;
   };
 
   struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") Rsdt
@@ -123,21 +84,11 @@ namespace nos::base
     SdtHeader header;
     u32 entries[];
 
-    [[nodiscard]] auto entry_count() const -> usize
-    {
-      return (header.length - sizeof(SdtHeader)) / sizeof(u32);
-    }
+    [[nodiscard]] auto entry_count() const -> usize;
 
     AU_NEEDS_TRUSTED(
         "index is below entry_count(), and the whole table is in memory, with all the bytes that its header says")
-
-    [[nodiscard]] auto entry(usize index) const -> u32
-    {
-      u32 value = 0;
-      // SAFETY: the caller promises that the entry is in the table.
-      AU_UNSAFE __builtin_memcpy(&value, reinterpret_cast<const u8 *>(entries) + index * 4, sizeof(value));
-      return value;
-    }
+    [[nodiscard]] auto entry(usize index) const -> u32;
   };
 
   struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") Xsdt
@@ -145,21 +96,11 @@ namespace nos::base
     SdtHeader header;
     u64 entries[];
 
-    [[nodiscard]] auto entry_count() const -> usize
-    {
-      return (header.length - sizeof(SdtHeader)) / sizeof(u64);
-    }
+    [[nodiscard]] auto entry_count() const -> usize;
 
     AU_NEEDS_TRUSTED(
         "index is below entry_count(), and the whole table is in memory, with all the bytes that its header says")
-
-    [[nodiscard]] auto entry(usize index) const -> u64
-    {
-      u64 value = 0;
-      // SAFETY: the caller promises that the entry is in the table.
-      AU_UNSAFE __builtin_memcpy(&value, reinterpret_cast<const u8 *>(entries) + index * 8, sizeof(value));
-      return value;
-    }
+    [[nodiscard]] auto entry(usize index) const -> u64;
   };
 
   enum class EAddressSpace : u8
@@ -265,17 +206,9 @@ namespace nos::base
 
     static constexpr usize X_DSDT_OFFSET = 140;
 
-    auto provides(usize field_end) const -> bool
-    {
-      return header.length >= field_end;
-    }
+    [[nodiscard]] auto provides(usize field_end) const -> bool;
 
-    auto dsdt_address() const -> u64
-    {
-      if (provides(X_DSDT_OFFSET + sizeof(u64)) && x_dsdt != 0)
-        return x_dsdt;
-      return dsdt;
-    }
+    [[nodiscard]] auto dsdt_address() const -> u64;
   };
 
   inline constexpr u32 MADT_PCAT_COMPAT = 0x1;
@@ -318,36 +251,13 @@ namespace nos::base
     {
   public:
       AU_NEEDS_TRUSTED("both are in the same table, and `at` is `end` or an entry before it")
+      Iterator(const u8 *AU_IN(table) at, const u8 *AU_IN(table) end);
 
-      Iterator(const u8 *AU_IN(table) at, const u8 *AU_IN(table) end) : m_at(at), m_end(end)
-      {
-      }
+      auto operator*() const -> const MadtEntryHeader &AU_IN(table);
 
-      auto operator*() const -> const MadtEntryHeader &AU_IN(table)
-      {
-        if (m_at == m_end)
-          __builtin_trap();
-        // SAFETY: not at the end, so there is at least a header, as the constructor and operator++ make sure.
-        AU_UNSAFE return *reinterpret_cast<const MadtEntryHeader *>(m_at);
-      }
+      auto operator++() -> Iterator &;
 
-      auto operator++() -> Iterator &
-      {
-        const u8 length = (**this).length;
-
-        // SAFETY: goes to the next entry, but never behind the end of the table.
-        AU_UNSAFE
-        {
-          const auto left = static_cast<usize>(m_end - m_at);
-          m_at = length == 0 || left < length + sizeof(MadtEntryHeader) ? m_end : m_at + length;
-        }
-        return *this;
-      }
-
-      auto operator!=(const Iterator &other) const -> bool
-      {
-        return m_at != other.m_at;
-      }
+      auto operator!=(const Iterator &other) const -> bool;
 
   private:
       const u8 *AU_IN(table) m_at;
@@ -355,29 +265,14 @@ namespace nos::base
     };
 
     AU_NEEDS_TRUSTED("the whole table is in memory, with all the bytes that its header says")
-
-    auto begin() const -> Iterator
-    {
-      // SAFETY: the caller promises that the table is whole.
-      AU_UNSAFE return {entries, table_end()};
-    }
+    [[nodiscard]] auto begin() const -> Iterator;
 
     AU_NEEDS_TRUSTED("the whole table is in memory, with all the bytes that its header says")
-
-    auto end() const -> Iterator
-    {
-      // SAFETY: the caller promises that the table is whole.
-      AU_UNSAFE return {table_end(), table_end()};
-    }
+    [[nodiscard]] auto end() const -> Iterator;
 
 private:
     AU_NEEDS_TRUSTED("the whole table is in memory, with all the bytes that its header says")
-
-    auto table_end() const -> const u8 *
-    {
-      // SAFETY: the caller promises that the table has as many bytes as its header says.
-      AU_UNSAFE return reinterpret_cast<const u8 *>(this) + header.length;
-    }
+    [[nodiscard]] auto table_end() const -> const u8 *;
   };
 
   inline constexpr u32 MADT_LAPIC_ENABLED = 0x1;
@@ -499,10 +394,11 @@ private:
     u8 reserved[8];
     McfgEntry entries[];
 
-    auto entry_count() const -> usize
-    {
-      return (header.length - sizeof(SdtHeader) - sizeof(reserved)) / sizeof(McfgEntry);
-    }
+    [[nodiscard]] auto entry_count() const -> usize;
+
+    AU_NEEDS_TRUSTED(
+        "index is below entry_count(), and the whole table is in memory, with all the bytes that its header says")
+    [[nodiscard]] auto entry(usize index) const -> McfgEntry;
   };
 
   static_assert(sizeof(Rsdp) == 36);
@@ -533,36 +429,11 @@ private:
 
   static_assert(sizeof(Spcr) == 52);
 
-  AU_NEEDS_TRUSTED("rsdp is 0 or the address of the RSDP of the firmware, and its tables are mapped where they are")
-
   // The address of the first table with this signature that is not damaged. 0 if there is none.
-  inline auto find_acpi_table(u64 rsdp, const char (&signature)[5]) -> u64
-  {
-    // SAFETY: the caller promises the tables. Each one is only used after its checksum was right.
-    AU_UNSAFE
-    {
-      const auto *const root = reinterpret_cast<const Rsdp *>(rsdp);
-      if (root == nullptr || !root->is_valid())
-        return 0;
+  AU_NEEDS_TRUSTED("rsdp is 0 or the address of the RSDP of the firmware, and its tables are mapped where they are")
+  [[nodiscard]] auto find_table(u64 rsdp, const char (&signature)[5]) -> u64;
 
-      const bool has_xsdt = root->has_xsdt();
-      const u64 list = has_xsdt ? root->xsdt_address : root->rsdt_address;
-      const auto *const list_header = reinterpret_cast<const SdtHeader *>(list);
-      if (list_header == nullptr || list_header->length < sizeof(SdtHeader) || !list_header->is_valid())
-        return 0;
-
-      const auto *const xsdt = reinterpret_cast<const Xsdt *>(list);
-      const auto *const rsdt = reinterpret_cast<const Rsdt *>(list);
-      const usize count = has_xsdt ? xsdt->entry_count() : rsdt->entry_count();
-      for (usize i = 0; i < count; ++i)
-      {
-        const u64 address = has_xsdt ? xsdt->entry(i) : rsdt->entry(i);
-        const auto *const table = reinterpret_cast<const SdtHeader *>(address);
-        if (table != nullptr && table->has_signature(signature) && table->length >= sizeof(SdtHeader) &&
-            table->is_valid())
-          return address;
-      }
-    }
-    return 0;
-  }
-} // namespace nos::base
+  // The address of the registers of the serial port that the firmware uses. 0 if it has none that works like a PL011.
+  AU_NEEDS_TRUSTED("rsdp is 0 or the address of the RSDP of the firmware, and its tables are mapped where they are")
+  [[nodiscard]] auto find_pl011(u64 rsdp) -> u64;
+} // namespace nos::xt::acpi
