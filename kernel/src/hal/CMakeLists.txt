@@ -19,6 +19,7 @@ target_sources(nos-hal
     imp/common/cpp/paging.cpp
     imp/common/cpp/trap.cpp
     imp/${HAL_ARCH}/cpp/cpu.cpp
+    imp/${HAL_ARCH}/cpp/serial.cpp
     imp/${HAL_ARCH}/cpp/trap.cpp
   PUBLIC
     FILE_SET HEADERS

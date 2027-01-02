@@ -19,6 +19,8 @@
 
 import auxid;
 
+#include <auxid/macros.hpp>
+#include <hal/serial.hpp>
 #include <memory-manager.hpp>
 
 namespace nos::xtloader::platform
@@ -27,4 +29,7 @@ namespace nos::xtloader::platform
   auto memory() -> MemoryManager &AU_IN(static);
 
   auto install() -> void;
+
+  // From now on, all that is printed goes to this port.
+  auto set_console(const hal::SerialPort &port) -> void;
 } // namespace nos::xtloader::platform

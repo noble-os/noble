@@ -349,6 +349,10 @@ private:
         {.base = image.base, .size = image.size, .type = EMemoryRegionType::XTLoader},
     }};
 
+    u64 acpi_rsdp = efi::find_configuration_table(efi::ACPI_20_TABLE_GUID);
+    if (acpi_rsdp == 0)
+      acpi_rsdp = efi::find_configuration_table(efi::ACPI_TABLE_GUID);
+
     AU_TRY_VAR(memory_map, efi::MemoryMap::read());
     Vec<MemoryRegion> regions;
     regions.resize(memory_region_capacity(memory_map, extra_regions.size()));
@@ -377,6 +381,7 @@ private:
                 .base = regions_address,
                 .count = region_count,
             },
+        .acpi_rsdp = acpi_rsdp,
     };
 
     // SAFETY: load_pe() gave the address of the entry point of the XT loader, which has this type.

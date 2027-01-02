@@ -43,6 +43,34 @@ namespace nos::hal::trap
     };
 
     static_assert(sizeof(Frame) == 304);
+
+    // The class is in the upper bits of ESR_EL1.
+    constexpr auto class_name(u64 exception_class) -> StringView AU_IN(static)
+    {
+      AU_EXAMPLE(class_name(0x25) == "data abort");
+
+      switch (exception_class)
+      {
+      case 0x00:
+        return "invalid instruction";
+      case 0x0e:
+        return "illegal state";
+      case 0x21:
+        return "instruction abort";
+      case 0x22:
+        return "misaligned pc";
+      case 0x25:
+        return "data abort";
+      case 0x26:
+        return "misaligned sp";
+      case 0x2f:
+        return "SError";
+      case 0x3c:
+        return "breakpoint instruction";
+      default:
+        return "unknown exception";
+      }
+    }
   } // namespace
 
   extern "C"
@@ -62,7 +90,8 @@ namespace nos::hal::trap
       const u64 exception_class = frame->esr >> 26;
       const bool has_address = exception_class == 0x20 || exception_class == 0x21 || exception_class == 0x22 ||
                                exception_class == 0x24 || exception_class == 0x25;
-      report({.vector = frame->vector,
+      report({.name = class_name(exception_class),
+              .vector = frame->vector,
               .code = frame->esr,
               .pc = frame->elr,
               .sp = frame->sp,

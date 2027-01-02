@@ -71,6 +71,7 @@ namespace nos::base::xtloader
 
     Framebuffer framebuffer{};
     MemoryRegions memory_regions{};
+    u64 acpi_rsdp{}; // An address. 0 if the firmware has no ACPI tables.
   };
 
   using EntryPoint = void(__cdecl *)(XTLoadInfo &data);

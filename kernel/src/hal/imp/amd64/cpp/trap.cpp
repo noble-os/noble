@@ -91,6 +91,37 @@ namespace nos::hal::trap
     // SAFETY: only install() and the processor use it, and only one processor runs.
     AU_UNSAFE alignas(16) constinit std::array<Gate, VECTOR_COUNT> g_idt{};
 
+    constexpr auto vector_name(u64 vector) -> StringView AU_IN(static)
+    {
+      AU_EXAMPLE(vector_name(14) == "page fault");
+
+      switch (vector)
+      {
+      case 0:
+        return "division error";
+      case 2:
+        return "non-maskable interrupt";
+      case 3:
+        return "breakpoint";
+      case 6:
+        return "invalid instruction";
+      case 8:
+        return "double fault";
+      case 12:
+        return "stack fault";
+      case 13:
+        return "general protection fault";
+      case 14:
+        return "page fault";
+      case 17:
+        return "alignment fault";
+      case 18:
+        return "machine check";
+      default:
+        return "unknown exception";
+      }
+    }
+
     constexpr auto make_gate(u64 address) -> Gate
     {
       AU_EXAMPLE(make_gate(0x1122334455667788).offset_low == 0x7788);
@@ -125,7 +156,8 @@ namespace nos::hal::trap
       u64 address = 0;
       __asm__ volatile("mov %%cr2, %0" : "=r"(address));
       constexpr u64 page_fault = 14;
-      report({.vector = frame->vector,
+      report({.name = vector_name(frame->vector),
+              .vector = frame->vector,
               .code = frame->code,
               .pc = frame->rip,
               .sp = frame->rsp,

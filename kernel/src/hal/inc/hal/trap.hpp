@@ -28,6 +28,7 @@ namespace nos::hal::trap
   // What the processor says about an exception.
   struct TrapInfo
   {
+    StringView AU_IN(static) name{"unknown exception"};
     u64 vector{};  // The number of the exception on amd64, and the index in the vector table on arm64.
     u64 code{};    // The error code on amd64, and ESR_EL1 on arm64.
     u64 pc{};      // Where it happened.

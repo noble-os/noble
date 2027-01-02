@@ -41,4 +41,19 @@ namespace nos::loader::efi
       g_rs = st->runtime_services;
     }
   }
+
+  auto find_configuration_table(const Guid &guid) -> u64
+  {
+    // SAFETY: the system table is there from the start, and the firmware says how many entries there are.
+    AU_UNSAFE
+    {
+      for (Size i = 0; i < g_st->number_of_table_entries; ++i)
+      {
+        const ConfigurationTable &table = g_st->configuration_table[i];
+        if (table.vendor_guid.value == guid.value)
+          return reinterpret_cast<u64>(table.vendor_table);
+      }
+    }
+    return 0;
+  }
 } // namespace nos::loader::efi

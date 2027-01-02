@@ -42,4 +42,7 @@ namespace nos::loader::efi
 
   AU_NEEDS_TRUSTED("both come from the firmware, which called the entry point with them")
   auto initialize(Handle ih, SystemTable *st) -> void;
+
+  // The address of a table that the firmware has for the system, such as the ACPI tables. 0 if there is none.
+  [[nodiscard]] auto find_configuration_table(const Guid &guid) -> u64;
 } // namespace nos::loader::efi

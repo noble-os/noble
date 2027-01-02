@@ -38,6 +38,7 @@ namespace nos::base
   inline constexpr char SIG_MCFG[] = "MCFG";
   inline constexpr char SIG_SRAT[] = "SRAT";
   inline constexpr char SIG_BGRT[] = "BGRT";
+  inline constexpr char SIG_SPCR[] = "SPCR";
 
   AU_NEEDS_TRUSTED("data has length bytes")
 
@@ -514,4 +515,54 @@ private:
   static_assert(sizeof(McfgEntry) == 16);
   static_assert(sizeof(Mcfg) == 44);
 
+  enum class ESerialInterface : u8
+  {
+    Pl011 = 0x03,
+    Sbsa32Bit = 0x0d, // As a PL011, without the registers that set it up.
+    Sbsa = 0x0e,
+  };
+
+  // The serial port that the firmware uses as its console. Only the first fields.
+  struct [[gnu::packed]] AU_TRUSTED("laid out by the ACPI specification, without alignment") Spcr
+  {
+    SdtHeader header;
+    ESerialInterface interface_type;
+    u8 reserved[3];
+    GenericAddress base_address;
+  };
+
+  static_assert(sizeof(Spcr) == 52);
+
+  AU_NEEDS_TRUSTED("rsdp is 0 or the address of the RSDP of the firmware, and its tables are mapped where they are")
+
+  // The address of the first table with this signature that is not damaged. 0 if there is none.
+  inline auto find_acpi_table(u64 rsdp, const char (&signature)[5]) -> u64
+  {
+    // SAFETY: the caller promises the tables. Each one is only used after its checksum was right.
+    AU_UNSAFE
+    {
+      const auto *const root = reinterpret_cast<const Rsdp *>(rsdp);
+      if (root == nullptr || !root->is_valid())
+        return 0;
+
+      const bool has_xsdt = root->has_xsdt();
+      const u64 list = has_xsdt ? root->xsdt_address : root->rsdt_address;
+      const auto *const list_header = reinterpret_cast<const SdtHeader *>(list);
+      if (list_header == nullptr || list_header->length < sizeof(SdtHeader) || !list_header->is_valid())
+        return 0;
+
+      const auto *const xsdt = reinterpret_cast<const Xsdt *>(list);
+      const auto *const rsdt = reinterpret_cast<const Rsdt *>(list);
+      const usize count = has_xsdt ? xsdt->entry_count() : rsdt->entry_count();
+      for (usize i = 0; i < count; ++i)
+      {
+        const u64 address = has_xsdt ? xsdt->entry(i) : rsdt->entry(i);
+        const auto *const table = reinterpret_cast<const SdtHeader *>(address);
+        if (table != nullptr && table->has_signature(signature) && table->length >= sizeof(SdtHeader) &&
+            table->is_valid())
+          return address;
+      }
+    }
+    return 0;
+  }
 } // namespace nos::base

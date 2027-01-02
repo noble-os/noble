@@ -101,6 +101,17 @@ namespace nos::base
     } while (value != 0);
     write(au::StringView(std::span<const char>(digits).subspan(at)));
   }
+
+  auto write_hex(u64 value) noexcept -> void
+  {
+    std::array<char, 18> text{'0', 'x'};
+    for (size_t at = text.size(); at > 2; value >>= 4)
+    {
+      const auto digit = static_cast<char>(value & 0xf);
+      text[--at] = static_cast<char>(digit < 10 ? '0' + digit : 'a' + digit - 10);
+    }
+    write(au::StringView(std::span<const char>(text)));
+  }
 } // namespace nos::base
 
 extern "C"

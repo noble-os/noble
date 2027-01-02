@@ -31,6 +31,8 @@ namespace nos::base
 
   auto write_cstr(AU_NULL_TERMINATED const char *text) noexcept -> void;
   auto write_u64(u64 value) noexcept -> void;
+  // With 0x and all 16 digits. Like the others here, it needs no heap, so it also works when something is broken.
+  auto write_hex(u64 value) noexcept -> void;
 
   template<typename... Args> auto print(au::StringView fmt, Args &&...args) -> void
   {

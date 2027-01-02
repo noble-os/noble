@@ -29,6 +29,8 @@ namespace nos::xtloader::platform
   {
     // SAFETY: interrupts are off and only one processor runs, so nothing else uses it during a call.
     AU_UNSAFE constinit MemoryManager g_memory{};
+    // SAFETY: as above.
+    AU_UNSAFE constinit hal::SerialPort g_console{};
 
     struct XTLoaderPlatform
     {
@@ -45,9 +47,19 @@ namespace nos::xtloader::platform
         AU_UNSAFE memory().free(ptr);
       }
 
-      static auto write(StringView) -> void
+      static auto write(StringView text) -> void
       {
-        // [IATODO] There is no console yet.
+        // SAFETY: only this function uses it after set_console(). An exception in the middle of it also gets here,
+        // which is fine, as each byte is on its own.
+        AU_UNSAFE
+        {
+          for (const char c : text)
+          {
+            if (c == '\n')
+              g_console.write('\r');
+            g_console.write(static_cast<u8>(c));
+          }
+        }
       }
 
       // An exception, so that a panic can be seen on the screen.
@@ -75,6 +87,12 @@ namespace nos::xtloader::platform
   auto install() -> void
   {
     base::platform::install<XTLoaderPlatform>();
+  }
+
+  auto set_console(const hal::SerialPort &port) -> void
+  {
+    // SAFETY: nothing prints meanwhile.
+    AU_UNSAFE g_console = port;
   }
 } // namespace nos::xtloader::platform
 

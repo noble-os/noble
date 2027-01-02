@@ -19,9 +19,11 @@ import auxid;
 
 #include <address-space.hpp>
 #include <auxid/macros.hpp>
+#include <base/print.hpp>
 #include <base/xtloader.hpp>
 #include <hal/cpu.hpp>
 #include <hal/paging.hpp>
+#include <hal/serial.hpp>
 #include <hal/trap.hpp>
 #include <memory-manager.hpp>
 #include <platform.hpp>
@@ -44,10 +46,25 @@ namespace nos::xtloader
   // SAFETY: only set_up() sets it, before on_trap() can be called.
   AU_UNSAFE constinit XTLoadInfo::Framebuffer g_trap_screen{};
 
-  auto on_trap(const hal::trap::TrapInfo &) -> void
+  // Must not allocate, as the heap may be what is broken.
+  auto on_trap(const hal::trap::TrapInfo &info) -> void
   {
     // SAFETY: nobody changes it any more.
     AU_UNSAFE fill_screen(g_trap_screen, EXCEPTION);
+
+    base::write("\n[EXCEPTION]: ");
+    base::write(info.name);
+    base::write("\n    vector  ");
+    base::write_hex(info.vector);
+    base::write("\n    code    ");
+    base::write_hex(info.code);
+    base::write("\n    pc      ");
+    base::write_hex(info.pc);
+    base::write("\n    sp      ");
+    base::write_hex(info.sp);
+    base::write("\n    address ");
+    base::write_hex(info.address);
+    base::write("\n");
   }
 
   auto memory_regions(const XTLoadInfo &load_info) -> std::span<const MemoryRegion> AU_IN(static)
@@ -67,6 +84,12 @@ namespace nos::xtloader
     // with its boot services. map_memory() has mapped it.
     AU_UNSAFE platform::memory().add_regions(memory_regions(load_info), EMemoryRegionType::BootReclaimable);
 
+    for (const MemoryRegion &region : memory_regions(load_info))
+      if (region.type == EMemoryRegionType::XTLoader)
+        base::println("XT loader: running at {:#x}", region.base); // To find the function of an exception.
+    base::println("XT loader: {} MiB of memory are free",
+                  platform::memory().free_page_count() * hal::PAGE_SIZE / (1024 * 1024));
+
     fill_rect(load_info.framebuffer, 200, 200, 250, 100, GREEN);
 
     hal::cpu::halt();
@@ -83,6 +106,10 @@ namespace nos::xtloader
     AU_UNSAFE memory.add_regions(regions, EMemoryRegionType::Usable);
     platform::install();
 
+    // SAFETY: the loader passes what the firmware said, which has the tables mapped. It does not use the port any more.
+    AU_UNSAFE const auto console = hal::SerialPort::open(load_info.acpi_rsdp);
+    platform::set_console(console);
+
     // First, so that a mistake in the rest is seen.
     const auto trap_stack = memory.allocate_pages(TRAP_STACK_PAGE_COUNT);
     if (!trap_stack)
@@ -96,6 +123,8 @@ namespace nos::xtloader
 
     AU_TRY_VAR(tables, hal::PageTables::create(memory));
     AU_TRY_DISCARD(map_memory(tables, memory, regions));
+    if (const u64 page = console.register_page(); page != 0)
+      AU_TRY_DISCARD(tables.map(memory, page, page, hal::PAGE_SIZE, {.write = true, .cache = hal::ECache::Uncached}));
     const u64 stack_top = AU_TRY(map_stack(tables, memory));
 
     // SAFETY: the screen is mapped. map_memory() maps this program where it is, and the stack was just allocated.
@@ -111,6 +140,9 @@ extern "C" void xt_loader_main(nos::base::xtloader::XTLoadInfo &load_info)
 {
   nos::hal::cpu::disable_interrupts();
   if (nos::xtloader::set_up(load_info).is_err())
+  {
     nos::xtloader::fill_screen(load_info.framebuffer, nos::xtloader::SETUP_FAILED);
+    nos::base::write("XT loader: could not set up the address space\n");
+  }
   nos::hal::cpu::halt();
 }
