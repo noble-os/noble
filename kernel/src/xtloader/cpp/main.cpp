@@ -28,6 +28,7 @@ import auxid;
 #include <memory-manager.hpp>
 #include <platform.hpp>
 #include <screen.hpp>
+#include <xtloader.hpp>
 
 #include <span>
 
@@ -37,34 +38,7 @@ namespace nos::xtloader
   using base::xtloader::MemoryRegion;
   using base::xtloader::XTLoadInfo;
 
-  constexpr Color SETUP_FAILED{.blue = 0, .green = 0, .red = 200};
-  constexpr Color EXCEPTION{.blue = 200, .green = 0, .red = 0};
-
   constexpr u64 TRAP_STACK_PAGE_COUNT = 4;
-
-  // SAFETY: only set_up() sets it, before on_trap() can be called.
-  AU_UNSAFE constinit XTLoadInfo::Framebuffer g_trap_screen{};
-
-  // Must not allocate, as the heap may be what is broken.
-  auto on_trap(const hal::trap::TrapInfo &info) -> void
-  {
-    // SAFETY: nobody changes it any more.
-    AU_UNSAFE fill_screen(g_trap_screen, EXCEPTION);
-
-    base::write("\n[EXCEPTION]: ");
-    base::write(info.name);
-    base::write("\n    vector  ");
-    base::write_hex(info.vector);
-    base::write("\n    code    ");
-    base::write_hex(info.code);
-    base::write("\n    pc      ");
-    base::write_hex(info.pc);
-    base::write("\n    sp      ");
-    base::write_hex(info.sp);
-    base::write("\n    address ");
-    base::write_hex(info.address);
-    base::write("\n");
-  }
 
   auto memory_regions(const XTLoadInfo &load_info) -> std::span<const MemoryRegion> AU_IN(static)
   {
@@ -93,6 +67,8 @@ namespace nos::xtloader
 
     base::println("[XTLOADER]: bootstrap successful.");
 
+    on_startup(load_info.acpi_rsdp);
+
     hal::cpu::halt();
   }
 
@@ -118,7 +94,6 @@ namespace nos::xtloader
     // SAFETY: the stack was just allocated. It is mapped at its physical address, now and by map_memory().
     AU_UNSAFE
     {
-      g_trap_screen = screen;
       hal::trap::install(on_trap, *trap_stack + TRAP_STACK_PAGE_COUNT * hal::PAGE_SIZE);
     }
 
@@ -142,7 +117,6 @@ extern "C" void xt_loader_main(nos::base::xtloader::XTLoadInfo &load_info)
   nos::hal::cpu::disable_interrupts();
   if (nos::xtloader::set_up(load_info).is_err())
   {
-    nos::xtloader::fill_screen(load_info.framebuffer, nos::xtloader::SETUP_FAILED);
     nos::base::write("[XTLOADER]: could not set up the address space\n");
   }
   nos::hal::cpu::halt();

@@ -15,6 +15,7 @@ target_sources(nos-xtloader
     cpp/platform.cpp
     cpp/range-list.cpp
     cpp/screen.cpp
+    cpp/xtloader.cpp
 )
 
 target_include_directories(nos-xtloader
