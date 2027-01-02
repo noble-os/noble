@@ -51,8 +51,8 @@ namespace nos::hal
     AlreadyMapped,
   };
 
-  // Gives out pages of physical memory, for page tables. `memory` is what an implementation needs to know about it.
-  class AU_LIFETIME(memory) IFrameSource
+  // Gives out pages of physical memory, for page tables.
+  class IFrameSource
   {
 public:
     virtual ~IFrameSource() = default;

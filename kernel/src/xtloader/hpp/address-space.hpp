@@ -20,8 +20,8 @@
 import auxid;
 
 #include <base/xtloader.hpp>
-#include <frame-allocator.hpp>
 #include <hal/paging.hpp>
+#include <memory-manager.hpp>
 
 #include <span>
 
@@ -31,10 +31,10 @@ namespace nos::xtloader
 
   // Maps all memory at its physical address. Only the code of the XT loader can be executed, and then not written.
   // Address 0 and everything that is reserved, bad or unknown is not mapped, so using it is an exception.
-  [[nodiscard]] auto map_memory(hal::PageTables &tables, FrameAllocator &frames,
+  [[nodiscard]] auto map_memory(hal::PageTables &tables, MemoryManager &memory,
                                 std::span<const base::xtloader::MemoryRegion> regions) -> ResultT<void, hal::EMapError>;
 
   // Allocates a stack, and maps it in the upper half of the addresses with nothing around it, so that an overflow is an
   // exception. Gives the address where it ends.
-  [[nodiscard]] auto map_stack(hal::PageTables &tables, FrameAllocator &frames) -> ResultT<u64, hal::EMapError>;
+  [[nodiscard]] auto map_stack(hal::PageTables &tables, MemoryManager &memory) -> ResultT<u64, hal::EMapError>;
 } // namespace nos::xtloader

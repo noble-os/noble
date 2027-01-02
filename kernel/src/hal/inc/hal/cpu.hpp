@@ -31,6 +31,9 @@ namespace nos::hal::cpu
 
   auto disable_interrupts() -> void;
 
+  // A number that grows all the time, at a speed that depends on the processor.
+  auto cycle_count() -> u64;
+
   // Writes back what the data cache has of this memory, and forgets it. For memory that is about to be used with
   // another cache mode. Does nothing where enter() takes care of that.
   AU_NEEDS_TRUSTED("the memory is mapped")

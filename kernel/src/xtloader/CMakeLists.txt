@@ -11,7 +11,9 @@ target_sources(nos-xtloader
   PRIVATE
     cpp/main.cpp
     cpp/address-space.cpp
-    cpp/frame-allocator.cpp
+    cpp/memory-manager.cpp
+    cpp/platform.cpp
+    cpp/range-list.cpp
     cpp/screen.cpp
 )
 

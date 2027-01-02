@@ -42,7 +42,7 @@ namespace nos::xtloader
     }
 
     // The sections of this program, each with the access that it asks for.
-    auto map_image(hal::PageTables &tables, FrameAllocator &frames, const MemoryRegion &region)
+    auto map_image(hal::PageTables &tables, MemoryManager &memory, const MemoryRegion &region)
         -> ResultT<void, hal::EMapError>
     {
       // SAFETY: the region is the image of this program, as the loader put it there. Only its headers are read.
@@ -55,7 +55,7 @@ namespace nos::xtloader
       if (!nt)
         return fail(hal::EMapError::BadAddress);
 
-      AU_TRY_DISCARD(tables.map(frames, region.base, region.base, round_up_to_page(nt->optional.headers_size), {}));
+      AU_TRY_DISCARD(tables.map(memory, region.base, region.base, round_up_to_page(nt->optional.headers_size), {}));
 
       u64 offset = u64{dos->nt_offset} + pe::OPTIONAL_HEADER_OFFSET + nt->file.optional_header_size;
       for (u16 i = 0; i < nt->file.section_count; ++i)
@@ -69,12 +69,12 @@ namespace nos::xtloader
         const hal::PageAccess access{.write = write,
                                      .execute = !write && (section->characteristics & pe::SECTION_EXECUTE) != 0};
         const u64 address = region.base + section->virtual_address;
-        AU_TRY_DISCARD(tables.map(frames, address, address, round_up_to_page(section->virtual_size), access));
+        AU_TRY_DISCARD(tables.map(memory, address, address, round_up_to_page(section->virtual_size), access));
       }
       return {};
     }
 
-    auto map_region(hal::PageTables &tables, FrameAllocator &frames, const MemoryRegion &region)
+    auto map_region(hal::PageTables &tables, MemoryManager &memory, const MemoryRegion &region)
         -> ResultT<void, hal::EMapError>
     {
       switch (region.type)
@@ -88,12 +88,12 @@ namespace nos::xtloader
       case EMemoryRegionType::Persistent: {
         const u64 skipped = region.base == 0 ? hal::PAGE_SIZE : 0;
         const u64 base = region.base + skipped;
-        return tables.map(frames, base, base, region.size - skipped, {.write = true});
+        return tables.map(memory, base, base, region.size - skipped, {.write = true});
       }
       case EMemoryRegionType::XTLoader:
-        return map_image(tables, frames, region);
+        return map_image(tables, memory, region);
       case EMemoryRegionType::Framebuffer:
-        return tables.map(frames, region.base, region.base, region.size,
+        return tables.map(memory, region.base, region.base, region.size,
                           {.write = true, .cache = hal::ECache::WriteCombining});
       case EMemoryRegionType::Reserved:
       case EMemoryRegionType::Bad:
@@ -103,21 +103,21 @@ namespace nos::xtloader
     }
   } // namespace
 
-  auto map_memory(hal::PageTables &tables, FrameAllocator &frames, std::span<const MemoryRegion> regions)
+  auto map_memory(hal::PageTables &tables, MemoryManager &memory, std::span<const MemoryRegion> regions)
       -> ResultT<void, hal::EMapError>
   {
     for (const MemoryRegion &region : regions)
-      AU_TRY_DISCARD(map_region(tables, frames, region));
+      AU_TRY_DISCARD(map_region(tables, memory, region));
     return {};
   }
 
-  auto map_stack(hal::PageTables &tables, FrameAllocator &frames) -> ResultT<u64, hal::EMapError>
+  auto map_stack(hal::PageTables &tables, MemoryManager &memory) -> ResultT<u64, hal::EMapError>
   {
-    const auto stack = frames.allocate(STACK_PAGE_COUNT);
+    const auto stack = memory.allocate_pages(STACK_PAGE_COUNT);
     if (!stack)
       return fail(hal::EMapError::NoMemory);
     constexpr u64 size = STACK_PAGE_COUNT * hal::PAGE_SIZE;
-    AU_TRY_DISCARD(tables.map(frames, STACK_BASE, *stack, size, {.write = true}));
+    AU_TRY_DISCARD(tables.map(memory, STACK_BASE, *stack, size, {.write = true}));
     return STACK_BASE + size;
   }
 } // namespace nos::xtloader

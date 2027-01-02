@@ -157,6 +157,17 @@ namespace nos::hal::cpu
     }
   }
 
+  auto cycle_count() -> u64
+  {
+    u64 value = 0;
+    // SAFETY: only reads a counter.
+    AU_UNSAFE
+    {
+      __asm__ volatile("mrs %0, cntvct_el0" : "=r"(value));
+    }
+    return value;
+  }
+
   auto flush_data_cache(u64 address, u64 size) -> void
   {
     // SAFETY: the caller promises that the memory is mapped. What it contains stays the same.

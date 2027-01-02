@@ -127,6 +127,18 @@ namespace nos::hal::cpu
     }
   }
 
+  auto cycle_count() -> u64
+  {
+    u32 low = 0;
+    u32 high = 0;
+    // SAFETY: only reads a counter.
+    AU_UNSAFE
+    {
+      __asm__ volatile("rdtsc" : "=a"(low), "=d"(high));
+    }
+    return (u64{high} << 32) | low;
+  }
+
   auto flush_data_cache(u64, u64) -> void
   {
     // enter() flushes all of it.

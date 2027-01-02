@@ -20,16 +20,18 @@ import auxid;
 #include <address-space.hpp>
 #include <auxid/macros.hpp>
 #include <base/xtloader.hpp>
-#include <frame-allocator.hpp>
 #include <hal/cpu.hpp>
 #include <hal/paging.hpp>
 #include <hal/trap.hpp>
+#include <memory-manager.hpp>
+#include <platform.hpp>
 #include <screen.hpp>
 
 #include <span>
 
 namespace nos::xtloader
 {
+  using base::xtloader::EMemoryRegionType;
   using base::xtloader::MemoryRegion;
   using base::xtloader::XTLoadInfo;
 
@@ -38,13 +40,6 @@ namespace nos::xtloader
   constexpr Color EXCEPTION{.blue = 200, .green = 0, .red = 0};
 
   constexpr u64 TRAP_STACK_PAGE_COUNT = 4;
-
-  // What is still needed after the switch to the new stack.
-  struct AU_LIFETIME(regions) State
-  {
-    XTLoadInfo::Framebuffer screen;
-    FrameAllocator AU_IN(regions) frames; // Knows which pages are used, so it has to be the only one.
-  };
 
   // SAFETY: only set_up() sets it, before on_trap() can be called.
   AU_UNSAFE constinit XTLoadInfo::Framebuffer g_trap_screen{};
@@ -55,29 +50,41 @@ namespace nos::xtloader
     AU_UNSAFE fill_screen(g_trap_screen, EXCEPTION);
   }
 
+  auto memory_regions(const XTLoadInfo &load_info) -> std::span<const MemoryRegion> AU_IN(static)
+  {
+    // SAFETY: the loader passes an array with this many regions. It is in memory of the loader, which is not reused.
+    AU_UNSAFE return {reinterpret_cast<const MemoryRegion *>(load_info.memory_regions.base),
+                      load_info.memory_regions.count};
+  }
+
   // Runs in the address space and on the stack of the XT loader. Nothing of the firmware is in use any more.
   auto run(void *argument) -> void
   {
-    // SAFETY: set_up() passes its state. That is on the stack of the firmware, which is still mapped, but free from now
-    // on, so it is copied.
-    AU_UNSAFE State state = *static_cast<const State *>(argument);
+    // SAFETY: set_up() passes it. It is on the stack of the firmware, which is about to be reused, so it is copied.
+    AU_UNSAFE const XTLoadInfo load_info = *static_cast<const XTLoadInfo *>(argument);
 
-    fill_rect(state.screen, 200, 200, 250, 100, GREEN);
+    // SAFETY: the firmware's stack, page tables and tables for exceptions have all been replaced, and the rest ended
+    // with its boot services. map_memory() has mapped it.
+    AU_UNSAFE platform::memory().add_regions(memory_regions(load_info), EMemoryRegionType::BootReclaimable);
+
+    fill_rect(load_info.framebuffer, 200, 200, 250, 100, GREEN);
 
     hal::cpu::halt();
   }
 
   // Only returns if it fails.
-  auto set_up(const XTLoadInfo &load_info) -> ResultT<void, hal::EMapError>
+  auto set_up(XTLoadInfo &load_info) -> ResultT<void, hal::EMapError>
   {
-    // SAFETY: the loader passes an array with this many regions, which nobody changes.
-    AU_UNSAFE const std::span<const MemoryRegion> regions(
-        reinterpret_cast<const MemoryRegion *>(load_info.memory_regions.base), load_info.memory_regions.count);
+    const auto regions = memory_regions(load_info);
     const auto &screen = load_info.framebuffer;
-    State state{.screen = screen, .frames = FrameAllocator(regions)};
+
+    auto &memory = platform::memory();
+    // SAFETY: this memory is free, and the firmware has mapped it where it is. map_memory() does the same.
+    AU_UNSAFE memory.add_regions(regions, EMemoryRegionType::Usable);
+    platform::install();
 
     // First, so that a mistake in the rest is seen.
-    const auto trap_stack = state.frames.allocate(TRAP_STACK_PAGE_COUNT);
+    const auto trap_stack = memory.allocate_pages(TRAP_STACK_PAGE_COUNT);
     if (!trap_stack)
       return fail(hal::EMapError::NoMemory);
     // SAFETY: the stack was just allocated. It is mapped at its physical address, now and by map_memory().
@@ -87,15 +94,15 @@ namespace nos::xtloader
       hal::trap::install(on_trap, *trap_stack + TRAP_STACK_PAGE_COUNT * hal::PAGE_SIZE);
     }
 
-    AU_TRY_VAR(tables, hal::PageTables::create(state.frames));
-    AU_TRY_DISCARD(map_memory(tables, state.frames, regions));
-    const u64 stack_top = AU_TRY(map_stack(tables, state.frames));
+    AU_TRY_VAR(tables, hal::PageTables::create(memory));
+    AU_TRY_DISCARD(map_memory(tables, memory, regions));
+    const u64 stack_top = AU_TRY(map_stack(tables, memory));
 
     // SAFETY: the screen is mapped. map_memory() maps this program where it is, and the stack was just allocated.
     AU_UNSAFE
     {
       hal::cpu::flush_data_cache(screen.base, u64{screen.stride} * screen.height * sizeof(u32));
-      hal::cpu::enter(tables, stack_top, run, &state);
+      hal::cpu::enter(tables, stack_top, run, &load_info);
     }
   }
 } // namespace nos::xtloader
